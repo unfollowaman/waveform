@@ -216,6 +216,14 @@ function createWebGLRenderer(canvas) {
   let currentTexture = null;
   let currentImgSize = { x: 1, y: 1 };
 
+  // Performance optimization: Track resolution and image dimensions to update
+  // uResolution and uImgSize WebGL uniforms only when canvas dimensions or image size change.
+  // This eliminates redundant WebGL driver binding calls on every frame during 60 FPS animation loops and video exports.
+  let lastResW = -1;
+  let lastResH = -1;
+  let lastImgW = -1;
+  let lastImgH = -1;
+
   function setTexture(img) {
     if (!img) return;
     if (currentTexture) {
@@ -244,8 +252,19 @@ function createWebGLRenderer(canvas) {
       gl.bindTexture(gl.TEXTURE_2D, currentTexture);
     }
 
-    gl.uniform2f(uResolution, canvas.width, canvas.height);
-    gl.uniform2f(uImgSize, currentImgSize.x, currentImgSize.y);
+    // Update WebGL uniforms only on dimension changes
+    if (lastResW !== canvas.width || lastResH !== canvas.height) {
+      gl.uniform2f(uResolution, canvas.width, canvas.height);
+      lastResW = canvas.width;
+      lastResH = canvas.height;
+    }
+
+    if (lastImgW !== currentImgSize.x || lastImgH !== currentImgSize.y) {
+      gl.uniform2f(uImgSize, currentImgSize.x, currentImgSize.y);
+      lastImgW = currentImgSize.x;
+      lastImgH = currentImgSize.y;
+    }
+
     gl.uniform1f(uTime, timeSec);
     gl.uniform1f(uAmplitude, amplitude);
     gl.uniform1f(uFrequency, frequency);
