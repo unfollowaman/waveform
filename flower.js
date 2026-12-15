@@ -794,7 +794,7 @@ async function renderAndExportFlowerVideo() {
     if (flowerProgressContainer) flowerProgressContainer.classList.add("hidden");
     if (flowerDownloadContainer) flowerDownloadContainer.classList.remove("hidden");
     if (flowerStatusLine) {
-      flowerStatusLine.textContent = "Rendering completed successfully!";
+      flowerStatusLine.textContent = "Video ready.";
       flowerStatusLine.classList.remove("hidden");
     }
     if (flowerDownloadVideo) {
@@ -804,12 +804,12 @@ async function renderAndExportFlowerVideo() {
   } catch (err) {
     logError("Export Error:", err);
     if (flowerStatusLine) {
-      flowerStatusLine.textContent = `Error: ${err.message || err}`;
+      flowerStatusLine.textContent = `Export failed: ${err.message || "Try another audio file or browser."}`;
       flowerStatusLine.classList.remove("hidden");
     }
     if (flowerProgressContainer) flowerProgressContainer.classList.add("hidden");
   } finally {
-    setButtonDisabled(renderFlowerBtn, false, "", "Render flower video and download");
+    setButtonDisabled(renderFlowerBtn, false, "", "Create video");
     startAllPreviews();
   }
 }
@@ -818,7 +818,7 @@ renderFlowerBtn.addEventListener("click", renderAndExportFlowerVideo);
 
 if (flowerDownloadVideo) {
   flowerDownloadVideo.addEventListener("click", () => {
-    flowerStatusLine.textContent = "Download started!";
+    flowerStatusLine.textContent = "Download started.";
     flowerStatusLine.classList.remove("hidden");
   });
 }

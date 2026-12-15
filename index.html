@@ -1,24 +1,21 @@
 <!DOCTYPE html>
-<html lang="en" class="no-js">
+<html lang="en">
 <head>
-  <script>
-  (function(){var d=document.documentElement,w=d.clientWidth,h=window.innerHeight,n=w<760,p=w<640?14:28,c=n?6:(w<1100?10:14),S=Math.min(Math.floor((w-2*p)/c),112),r=Math.max(n?12:8,Math.floor((h-68)/S)),s=d.style;s.setProperty('--s',S+'px');s.setProperty('--cols',c);s.setProperty('--rows',r);s.setProperty('--gutter',Math.max(3,Math.round(S*0.07))+'px');d.className=d.className.replace('no-js','js');})();
-  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Waveform: turn a voice note into a video</title>
-  <meta name="description" content="Turn a voice note into a video that moves with every word. Free, no account, runs in your browser. Choose lines, flowers or an orb.">
-  <meta name="theme-color" content="#ffffff">
+  <title>Waveform — Turn a voice note into a video</title>
+  <meta name="description" content="Turn a voice note into a video that moves with every word. Free, no account, runs in your browser. Choose lines, flowers, or an orb.">
+  <meta name="theme-color" content="#fafafa">
 
   <!-- Open Graph -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Waveform: turn a voice note into a video">
-  <meta property="og:description" content="Turn a voice note into a video that moves with every word. Free, no account, runs in your browser. Choose lines, flowers or an orb.">
+  <meta property="og:title" content="Waveform — Turn a voice note into a video">
+  <meta property="og:description" content="Turn a voice note into a video that moves with every word. Free, no account, runs in your browser. Choose lines, flowers, or an orb.">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Waveform: turn a voice note into a video">
-  <meta name="twitter:description" content="Turn a voice note into a video that moves with every word. Free, no account, runs in your browser. Choose lines, flowers or an orb.">
+  <meta name="twitter:title" content="Waveform — Turn a voice note into a video">
+  <meta name="twitter:description" content="Turn a voice note into a video that moves with every word. Free, no account, runs in your browser. Choose lines, flowers, or an orb.">
 
   <!-- JSON-LD -->
   <script type="application/ld+json">
@@ -26,7 +23,7 @@
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "Waveform",
-    "description": "Turn a voice note into a video that moves with every word. Free, no account, runs in your browser. Choose lines, flowers or an orb.",
+    "description": "Turn a voice note into a video that moves with every word. Free, no account, runs in your browser. Choose lines, flowers, or an orb.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Any",
     "offers": {
@@ -37,182 +34,174 @@
   }
   </script>
 
-  <link rel="icon" type="image/png" href="favicons/favicon-96x96.png" sizes="96x96" />
-  <link rel="icon" type="image/svg+xml" href="favicons/favicon.svg" />
-  <link rel="shortcut icon" href="favicon.ico" />
-  <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png" />
-  <link rel="manifest" href="favicons/site.webmanifest" />
+  <link rel="icon" type="image/png" href="favicons/favicon-96x96.png" sizes="96x96">
+  <link rel="icon" type="image/svg+xml" href="favicons/favicon.svg">
+  <link rel="shortcut icon" href="favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png">
+  <link rel="manifest" href="favicons/site.webmanifest">
 
   <link rel="preload" href="assets/fonts/instrument-serif-v5-latin-regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/instrument-serif-v5-latin-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/inter-tight-v9-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/inter-tight-v9-latin-800.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-  <a class="skip-link" href="#features">Skip to upload</a>
+  <a class="skip-link" href="#workspace">Skip to workspace</a>
   <div id="live-status" class="sr-only" role="status" aria-live="polite"></div>
-  <header class="site-header"><a class="wordmark" href="#top" aria-label="Waveform home">Waveform</a></header>
-  <main id="top">
-    <noscript>
-      <div class="noscript-notice">
-        <p>Waveform needs JavaScript to turn audio into video.</p>
-      </div>
-    </noscript>
-    <section class="hero" aria-label="Introduction">
-      <div class="grid grid--light" id="hero-grid">
-        <div class="hero-lines" aria-hidden="true"></div>
-        <canvas id="hero-flowers" aria-hidden="true"></canvas>
-        <div id="hero-brain-slot" class="cell" aria-hidden="true"></div>
-        <h1 id="hero-title" class="hero-title cell" aria-label="Voices in my head. Needs to be articulated."><span id="hero-typed" aria-hidden="true"><span class="line">Voices</span><span class="line">in</span><span class="line">My</span><span class="line">Head</span></span></h1>
-        <p id="hero-desc" class="hero-desc cell">Turn a voice note into a video that moves with every word. Upload it, pick a style, download.</p>
-        <div id="hero-cta" class="hero-cta cell"><a class="btn-solid" href="#features">Upload voice</a></div>
-      </div>
-    </section>
-<!-- FEATURES:START -->
-    <section class="features fx-features" id="features" aria-label="Create your video" tabindex="-1">
-      <div class="fx-step">
-        <div class="fx-head">
-          <span class="fx-num" aria-hidden="true">1</span>
-          <h2 class="fx-title" id="fx-h1">Upload your voice</h2>
-        </div>
-        <div id="dropZone" class="fx-drop dropzone" role="button" tabindex="0" aria-label="Upload audio file">
-          <div class="fx-drop-initial" style="display:flex;flex-direction:column;align-items:center;gap:14px;">
-            <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span style="font-size:16px;color:#c4c4c4;">Drag a file here, or</span>
-            <button type="button" class="fx-btn fx-on" onclick="document.getElementById('fileInput').click()">Choose audio file</button>
-            <span style="font-size:14px;color:#9a9a9a;">MP3, M4A or WAV</span>
-          </div>
-          <div class="fx-drop-added" style="display:none;width:100%;align-items:center;gap:16px;">
-            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            <div style="flex:1;min-width:0;">
-              <p class="fx-file-name" aria-live="polite" style="margin:0;font-weight:700;font-size:17px;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></p>
-              <span style="font-size:14px;color:#c4c4c4;">Added and ready</span>
-            </div>
-            <button type="button" class="fx-btn fx-sec" onclick="document.getElementById('fileInput').click()" style="width:auto;padding:0 16px;flex:none;">Replace file</button>
-          </div>
-          <input type="file" id="fileInput" accept="audio/*" class="hidden-input" tabindex="-1" aria-label="Choose audio file" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;">
-        </div>
-      </div>
 
-      <div class="fx-step">
-        <div class="fx-head">
-          <span class="fx-num" aria-hidden="true">2</span>
-          <h2 class="fx-title">Pick a look</h2>
-        </div>
-        <p class="fx-sub">Tap one. The highlighted card is your choice.</p>
-        <fieldset class="fx-styles">
-          <legend>Visual style</legend>
-          <div id="style-cards" role="group" aria-label="Visualizer style" style="display:contents">
-            <label class="fx-c style-card" data-style="lines">
-              <input type="radio" name="style-choice" value="lines" checked>
-              <span class="fx-k">
-                <canvas aria-hidden="true" style="width:64px;height:64px;object-fit:contain;"></canvas>
-                <b>Lines</b>
-                <i>Bars</i>
-                <span class="fx-t" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              </span>
-            </label>
-            <label class="fx-c style-card" data-style="flower">
-              <input type="radio" name="style-choice" value="flower">
-              <span class="fx-k">
-                <canvas aria-hidden="true" style="width:64px;height:64px;object-fit:contain;"></canvas>
-                <b>Flower</b>
-                <i>Halftone</i>
-                <span class="fx-t" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              </span>
-            </label>
-            <label class="fx-c style-card" data-style="orb">
-              <input type="radio" name="style-choice" value="orb">
-              <span class="fx-k">
-                <canvas aria-hidden="true" style="width:64px;height:64px;object-fit:contain;"></canvas>
-                <b>Orb</b>
-                <i>Glow</i>
-                <span class="fx-t" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              </span>
-            </label>
-          </div>
-        </fieldset>
-        <div id="flower-options" hidden>
-          <div class="flower-grid" id="flowerGrid">
-            <!-- Populated by JS -->
-          </div>
-        </div>
-      </div>
+  <div class="page">
+    <header class="site-header">
+      <a class="wordmark" href="#top" aria-label="Waveform home">Waveform</a>
+    </header>
 
-      <div class="fx-step">
-        <div class="fx-head">
-          <span class="fx-num" aria-hidden="true">3</span>
-          <h2 class="fx-title">Get your video</h2>
+    <main id="top">
+      <noscript>
+        <div class="noscript-notice">
+          <p>Waveform needs JavaScript enabled to convert audio into video.</p>
         </div>
-        <div id="preview-cell" class="preview-stack" style="display:none;">
-          <div class="canvas-container">
-            <canvas id="previewCanvas" width="1280" height="720" role="img" aria-label="Audio visualizer preview canvas"></canvas>
-          </div>
-          <div id="flower-preview-container" class="flower-preview-container is-inactive"></div>
-          <canvas id="orb-preview" class="orb-preview is-inactive" role="img" aria-label="Orb visualizer preview canvas"></canvas>
-        </div>
-        <div id="render-cell">
-          <button type="button" id="renderBtn" class="fx-btn fx-on btn btn-primary btn-solid btn-solid--light" disabled aria-disabled="true" aria-label="Render and download video" title="Select 16:9 or 9:16 aspect ratio format to render">Render and download</button>
-          <button type="button" id="renderFlowerBtn" class="fx-btn fx-on btn btn-primary btn-solid btn-solid--light" hidden disabled aria-disabled="true" aria-label="Render flower video and download" title="Load an audio file and choose aspect ratio to render flower video">Render and download</button>
-          <button type="button" id="renderOrbBtn" class="fx-btn fx-on btn btn-primary btn-solid btn-solid--light" hidden disabled aria-disabled="true" aria-label="Render orb video and download" title="Load an audio file and choose aspect ratio to render orb video">Render and download</button>
+      </noscript>
 
-          <div id="progressContainer" class="progress-container hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Video rendering progress">
-            <div class="progress-header">
-              <span id="progressLabel" class="progress-label">RENDERING 16:9 FORMAT...</span>
-              <span id="progressPercentage" class="progress-percentage">0%</span>
+      <section class="intro" aria-label="Introduction">
+        <h1 class="intro-title">Turn a voice note into a moving video.</h1>
+        <p class="intro-lead">Add an audio file, choose a visual style, and export a video directly in your browser. Your audio never leaves your device.</p>
+      </section>
+
+      <section class="workspace" id="workspace" aria-label="Create your video" tabindex="-1">
+        <!-- Focal Visual Stage -->
+        <div class="stage-column">
+          <div id="preview-cell" class="stage preview-stack" aria-label="Visualizer preview">
+            <div class="stage-layer canvas-container">
+              <canvas id="previewCanvas" width="1280" height="720" role="img" aria-label="Lines visualizer preview"></canvas>
             </div>
-            <div class="progress-bar-bg">
-              <div id="progressBarFill" class="progress-bar-fill"></div>
+            <div id="flower-preview-container" class="stage-layer flower-preview-container is-inactive">
+              <canvas id="flowerStageCanvas" width="720" height="720" role="img" aria-label="Flower visualizer preview"></canvas>
             </div>
+            <canvas id="orb-preview" class="stage-layer orb-preview is-inactive" role="img" aria-label="Orb visualizer preview"></canvas>
           </div>
-          <div id="statusLine" class="status-line hidden" role="status" aria-live="polite"></div>
-          <div id="downloadContainer" class="download-container hidden">
-            <div class="download-links">
-              <a id="downloadVideo" class="btn btn-primary btn-solid" href="#" download>DOWNLOAD VIDEO (MP4)</a>
+        </div>
+
+        <!-- Minimal Control Rail -->
+        <div class="controls-column" id="features">
+          <!-- Step 1: Audio -->
+          <div class="control-step">
+            <h2 class="step-heading"><span class="step-index">1.</span> Add audio</h2>
+            <div id="dropZone" class="dropzone" role="button" tabindex="0" aria-label="Add audio file">
+              <div class="fx-drop-initial drop-empty">
+                <svg class="drop-icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <span class="drop-primary">Drop an audio file, or <span class="drop-link">browse</span></span>
+                <span class="drop-meta">MP3, M4A, or WAV up to 50 MB</span>
+              </div>
+              <div class="fx-drop-added drop-loaded">
+                <div class="file-summary">
+                  <p id="fileName" class="fx-file-name file-name" aria-live="polite"></p>
+                  <span id="fileDuration" class="file-duration"></span>
+                </div>
+                <button type="button" class="btn-ghost" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">Replace</button>
+              </div>
+              <input type="file" id="fileInput" accept="audio/*" class="hidden-input" tabindex="-1" aria-label="Choose audio file">
+            </div>
+            <p id="decodeError" class="field-message field-error hidden" role="alert"></p>
+            <p id="durationWarning" class="field-message field-warning hidden" role="status">Clips longer than 2:30 take longer to export.</p>
+          </div>
+
+          <!-- Step 2: Style -->
+          <div class="control-step">
+            <h2 class="step-heading"><span class="step-index">2.</span> Choose a style</h2>
+            <fieldset class="style-fieldset">
+              <legend class="sr-only">Visual style</legend>
+              <div id="style-cards" class="style-grid" role="group" aria-label="Visual style">
+                <label class="style-card" data-style="lines">
+                  <input type="radio" name="style-choice" value="lines" checked>
+                  <span class="style-surface">
+                    <span class="style-thumb"><canvas aria-hidden="true"></canvas></span>
+                    <span class="style-name">Lines</span>
+                  </span>
+                </label>
+                <label class="style-card" data-style="flower">
+                  <input type="radio" name="style-choice" value="flower">
+                  <span class="style-surface">
+                    <span class="style-thumb"><canvas aria-hidden="true"></canvas></span>
+                    <span class="style-name">Flower</span>
+                  </span>
+                </label>
+                <label class="style-card" data-style="orb">
+                  <input type="radio" name="style-choice" value="orb">
+                  <span class="style-surface">
+                    <span class="style-thumb"><canvas aria-hidden="true"></canvas></span>
+                    <span class="style-name">Orb</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div id="flower-options" class="flower-picker" hidden>
+              <div class="flower-grid" id="flowerGrid" role="group" aria-label="Flower pattern">
+                <!-- Populated by flower.js -->
+              </div>
             </div>
           </div>
 
-          <div id="flowerProgressContainer" class="progress-container hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Flower video rendering progress">
-            <div class="progress-header">
-              <span class="progress-label">RENDERING FLOWER FORMAT...</span>
-              <span id="flowerProgressPercentage" class="progress-percentage">0%</span>
+          <!-- Step 3: Export -->
+          <div class="control-step" id="render-cell">
+            <h2 class="step-heading"><span class="step-index">3.</span> Export video</h2>
+
+            <div class="export-actions">
+              <button type="button" id="renderBtn" class="btn-primary" disabled aria-disabled="true" title="Add an audio file to create a video">Create video</button>
+              <button type="button" id="renderFlowerBtn" class="btn-primary" hidden disabled aria-disabled="true" title="Add an audio file to create a flower video">Create video</button>
+              <button type="button" id="renderOrbBtn" class="btn-primary" hidden disabled aria-disabled="true" title="Add an audio file to create an orb video">Create video</button>
             </div>
-            <div class="progress-bar-bg">
-              <div id="flowerProgressBarFill" class="progress-bar-fill"></div>
+
+            <div id="progressContainer" class="progress-block hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Video export progress">
+              <div class="progress-meta">
+                <span id="progressLabel" class="progress-label">Creating video...</span>
+                <span id="progressPercentage" class="progress-percentage">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progressBarFill" class="progress-fill"></div>
+              </div>
             </div>
-          </div>
-          <div id="flowerStatusLine" class="status-line hidden" role="status" aria-live="polite"></div>
-          <div id="flowerDownloadContainer" class="download-container hidden">
-            <div class="download-links">
-              <a id="flowerDownloadVideo" class="btn btn-primary btn-solid" href="#" download>DOWNLOAD VIDEO (WEBM)</a>
+
+            <div id="flowerProgressContainer" class="progress-block hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Flower video export progress">
+              <div class="progress-meta">
+                <span class="progress-label">Creating video...</span>
+                <span id="flowerProgressPercentage" class="progress-percentage">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="flowerProgressBarFill" class="progress-fill"></div>
+              </div>
             </div>
+
+            <p id="statusLine" class="status-line hidden" role="status" aria-live="polite"></p>
+            <p id="flowerStatusLine" class="status-line hidden" role="status" aria-live="polite"></p>
+
+            <div id="downloadContainer" class="download-block hidden">
+              <a id="downloadVideo" class="btn-download" href="#" download>Download MP4</a>
+            </div>
+            <div id="flowerDownloadContainer" class="download-block hidden">
+              <a id="flowerDownloadVideo" class="btn-download" href="#" download>Download WebM</a>
+            </div>
+
+            <p id="fx-render-note" class="export-note" aria-live="polite">Add an audio file in step 1 to begin.</p>
+            <p id="export-warning" class="field-message field-error hidden" role="alert"></p>
           </div>
         </div>
-        <p class="fx-note" id="fx-render-note" aria-live="polite">Add a voice note in step 1 to unlock this.</p>
-        <p class="fx-note">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c4c4c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          Works with MP3, M4A and WAV. Your audio never leaves your device.
-        </p>
-      </div>
+      </section>
+    </main>
 
-      <footer class="site-footer"><span class="credit">Made by @unfollowaman</span></footer>
-    </section>
-<!-- FEATURES:END -->
-  </main>
+    <footer class="site-footer">
+      <span class="footer-credit">Made by @unfollowaman</span>
+    </footer>
+  </div>
 
-  <script src="js/grid.js" defer></script>
-  <script src="js/hero-type.js" defer></script>
   <script src="js/halftone.js" defer></script>
-  <script src="js/hero-flowers.js" defer></script>
   <script src="js/features.js" defer></script>
   <script src="js/orb-export.js" defer></script>
   <script src="js/orb.js" defer></script>
-  <script src="js/grid-intro.js" defer></script>
   <script src="script.js" defer></script>
   <script src="flower.js" defer></script>
 </body>

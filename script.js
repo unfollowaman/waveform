@@ -1134,7 +1134,10 @@ function handleSelectedFile(file) {
     }, (err) => {
       logError("Decode Audio Data Error: ", err);
       if (dropZoneText) dropZoneText.textContent = "Drag & drop your files here";
-      if (dropZone) dropZone.setAttribute("aria-label", "Upload audio file");
+      if (dropZone) {
+        dropZone.setAttribute("aria-label", "Add audio file");
+        dropZone.classList.remove("fx-has-file", "has-file");
+      }
       if (fileInfoContainer) fileInfoContainer.classList.add("hidden");
       if (decodeError) decodeError.classList.remove("hidden");
     });
@@ -1143,7 +1146,10 @@ function handleSelectedFile(file) {
   reader.onerror = function (err) {
     logError("FileReader Error: ", err);
     if (dropZoneText) dropZoneText.textContent = "Drag & drop your files here";
-    if (dropZone) dropZone.setAttribute("aria-label", "Upload audio file");
+    if (dropZone) {
+      dropZone.setAttribute("aria-label", "Add audio file");
+      dropZone.classList.remove("fx-has-file", "has-file");
+    }
     if (fileInfoContainer) fileInfoContainer.classList.add("hidden");
     if (decodeError) decodeError.classList.remove("hidden");
   };
@@ -1701,8 +1707,7 @@ if (renderBtn) renderBtn.addEventListener("click", async () => {
 
     const fileExtension = ".mp4";
 
-    const ratioLabel = chosenWidth === 1280 ? "16:9" : "9:16";
-    progressLabel.textContent = `RENDERING ${ratioLabel} FORMAT...`;
+    progressLabel.textContent = "Creating video...";
     progressBarFill.style.width = "0%";
     progressPercentage.textContent = "0%";
     progressContainer.setAttribute("aria-valuenow", "0");
@@ -1735,12 +1740,12 @@ if (renderBtn) renderBtn.addEventListener("click", async () => {
     if (downloadVideo) {
       downloadVideo.href = url;
       downloadVideo.download = `visualizer-${filenameLabel}${fileExtension}`;
-      downloadVideo.textContent = `DOWNLOAD VIDEO (${fileExtension.substring(1).toUpperCase()})`;
+      downloadVideo.textContent = "Download MP4";
     }
 
     if (downloadContainer) downloadContainer.classList.remove("hidden");
     if (statusLine) {
-      statusLine.textContent = "Rendering completed successfully!";
+      statusLine.textContent = "Video ready.";
       statusLine.classList.remove("hidden");
     }
     if (downloadVideo) {
@@ -1749,13 +1754,13 @@ if (renderBtn) renderBtn.addEventListener("click", async () => {
   } catch (err) {
     logError("Export Error: ", err);
     if (statusLine) {
-      statusLine.textContent = `Error: ${err.message || err}`;
+      statusLine.textContent = `Export failed: ${err.message || "Try another audio file or browser."}`;
       statusLine.classList.remove("hidden");
     }
     if (progressContainer) progressContainer.classList.add("hidden");
   } finally {
     // Graceful recovery
-    setButtonDisabled(renderBtn, false, "", "Render and download video");
+    setButtonDisabled(renderBtn, false, "", "Create video");
     if (playPreviewBtn) setButtonDisabled(playPreviewBtn, false, "", "Play audio preview");
     if (card16x9) card16x9.classList.remove("disabled");
     if (card9x16) card9x16.classList.remove("disabled");
@@ -1764,7 +1769,7 @@ if (renderBtn) renderBtn.addEventListener("click", async () => {
 
 if (downloadVideo) {
   downloadVideo.addEventListener("click", () => {
-    statusLine.textContent = "Download started!";
+    statusLine.textContent = "Download started.";
     statusLine.classList.remove("hidden");
   });
 }
@@ -1835,12 +1840,12 @@ if (downloadVideo) {
       const statusObserver = new MutationObserver(() => {
         const txt = s.textContent.trim();
         if (txt && !s.classList.contains("hidden")) {
-          if (txt.toLowerCase().includes("completed") || txt.toLowerCase().includes("completed successfully")) {
-            announce("Render finished");
+          if (txt.toLowerCase().includes("video ready") || txt.toLowerCase().includes("completed")) {
+            announce("Video ready");
             isRenderingActive = false;
             lastAnnouncedPercent = -1;
           } else if (txt.toLowerCase().includes("error") || txt.toLowerCase().includes("failed")) {
-            announce(`Rendering error: ${txt}`);
+            announce(`Export error: ${txt}`);
             isRenderingActive = false;
             lastAnnouncedPercent = -1;
           }
@@ -1896,23 +1901,29 @@ if (downloadVideo) {
     function updateHelperNote() {
       if (!renderNote) return;
       if (!window.workingAudioBuffer) {
-        renderNote.textContent = "Add a voice note in step 1 to unlock this.";
+        renderNote.textContent = "Add an audio file in step 1 to begin.";
       } else {
         const styleName = getSelectedStyleInfo();
         const checked = document.querySelector('input[name="style-choice"]:checked');
         const val = checked ? checked.value : "lines";
         const formatExt = val === "flower" ? "WebM" : "MP4";
-        renderNote.textContent = `${styleName}, saved as a ${formatExt}.`;
+        renderNote.textContent = `${styleName}, saved as ${formatExt}.`;
       }
     }
 
+    let pendingFile = null;
+
     if (fileInput) {
       fileInput.addEventListener("change", (e) => {
-        if (e.target.files && e.target.files[0]) {
-          updateFileAddedState(e.target.files[0]);
-        }
+        pendingFile = (e.target.files && e.target.files[0]) || null;
+        if (!pendingFile) updateFileAddedState(null);
       });
     }
+
+    window.addEventListener("audioloaded", () => {
+      updateFileAddedState(pendingFile);
+      updateHelperNote();
+    });
 
     if (dropZone) {
       dropZone.addEventListener("dragenter", (e) => {
@@ -1928,9 +1939,7 @@ if (downloadVideo) {
       });
       dropZone.addEventListener("drop", (e) => {
         dropZone.classList.remove("fx-over");
-        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-          updateFileAddedState(e.dataTransfer.files[0]);
-        }
+        pendingFile = (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) || null;
       });
     }
 

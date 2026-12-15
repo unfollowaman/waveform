@@ -744,7 +744,7 @@
       if (downloadContainer) downloadContainer.classList.add("hidden");
       if (statusLine) statusLine.classList.add("hidden");
 
-      if (progressLabel) progressLabel.textContent = "RENDERING ORB FORMAT...";
+      if (progressLabel) progressLabel.textContent = "Creating video...";
       if (progressBarFill) progressBarFill.style.width = "0%";
       if (progressPercentage) progressPercentage.textContent = "0%";
 
@@ -769,12 +769,12 @@
         if (downloadVideo) {
           downloadVideo.href = url;
           downloadVideo.download = "orb-1x1.mp4";
-          downloadVideo.textContent = "DOWNLOAD VIDEO (MP4)";
+          downloadVideo.textContent = "Download MP4";
         }
 
         if (downloadContainer) downloadContainer.classList.remove("hidden");
         if (statusLine) {
-          statusLine.textContent = "Rendering completed successfully!";
+          statusLine.textContent = "Video ready.";
           statusLine.classList.remove("hidden");
         }
         if (downloadVideo) downloadVideo.focus();
@@ -782,12 +782,12 @@
       } catch (err) {
         console.error("Orb Export Error:", err);
         if (statusLine) {
-          statusLine.textContent = `Error: ${err.message || err}`;
+          statusLine.textContent = `Export failed: ${err.message || "Try another audio file or browser."}`;
           statusLine.classList.remove("hidden");
         }
         if (progressContainer) progressContainer.classList.add("hidden");
       } finally {
-        setButtonDisabled(renderOrbBtn, false, "", "Render orb video and download");
+        setButtonDisabled(renderOrbBtn, false, "", "Create video");
         if (isOrbSelected) startPreviewLoop();
       }
     });
