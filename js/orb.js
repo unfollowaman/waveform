@@ -617,7 +617,7 @@
 
   async function renderOrbFormat(analysisData, width, height, progressCallback, audioBuffer) {
     if (!orbMp4MuxerPromise) {
-      orbMp4MuxerPromise = import('./mp4-muxer.js').catch(() => import('../mp4-muxer.js'));
+      orbMp4MuxerPromise = import('../mp4-muxer.js').catch(() => import('./mp4-muxer.js'));
     }
     const mp4MuxerModule = await orbMp4MuxerPromise;
     const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
