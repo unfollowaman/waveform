@@ -230,10 +230,73 @@ body {
   border-right: 1px solid rgba(94, 84, 76, 0.18);
 }
 
-.hero-mic-svg {
-  width: 156px;
+.hero-mic-wrap {
+  position: relative;
+  width: 112px;
+  flex-shrink: 0;
+}
+
+.hero-mic-wrap::before {
+  content: "";
+  position: absolute;
+  left: 24%;
+  right: 26%;
+  bottom: 1%;
+  height: 10%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    rgba(102, 81, 63, 0.08) 0%,
+    rgba(102, 81, 63, 0.03) 50%,
+    transparent 76%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-mic-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--paper-sheet-grain-tile), var(--paper-sheet-fibres-sm);
+  background-size: var(--paper-tile-grain, 211px) var(--paper-tile-grain, 211px), var(--paper-tile-fibres-sm, 197px) var(--paper-tile-fibres-sm, 197px);
+  opacity: 0.22;
+  mix-blend-mode: soft-light;
+  -webkit-mask-image: url("../assets/hero-microphone.png");
+  mask-image: url("../assets/hero-microphone.png");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hero-mic-img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
   height: auto;
   display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  /* Soft contact + restrained warm-umber ambient shadow anchored to the cotton-rag surface */
+  filter:
+    drop-shadow(1px 2px 1.5px rgba(102, 81, 63, 0.13))
+    drop-shadow(2px 5px 6px rgba(102, 81, 63, 0.11));
+  /* Localized fade strictly on the bottom stem tip below the tape; preserves the tilted tape corners 100% */
+  -webkit-mask-image: radial-gradient(
+    16% 4.8% at 48% 99.4%,
+    rgba(0, 0, 0, 0) 14%,
+    rgba(0, 0, 0, 0.56) 56%,
+    #000 100%
+  );
+  mask-image: radial-gradient(
+    16% 4.8% at 48% 99.4%,
+    rgba(0, 0, 0, 0) 14%,
+    rgba(0, 0, 0, 0.56) 56%,
+    #000 100%
+  );
 }
 
 .hero-content-col {
@@ -963,8 +1026,8 @@ body {
     padding: 0 0 14px;
   }
 
-  .hero-mic-svg {
-    width: 118px;
+  .hero-mic-wrap {
+    width: 92px;
   }
 
   .intro-title {
