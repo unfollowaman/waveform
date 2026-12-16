@@ -1,0 +1,339 @@
+/* ==========================================================================
+   WAVEFORM — REUSABLE HANDMADE COTTON-RAG PAPER MATERIAL SYSTEM
+   Self-contained, content-independent 6-layer material architecture:
+     Layer 1: Warm ivory cotton-rag base & subtle directional surface tone
+     Layer 2: Seamless prime-tiled vector cotton fibres (page vs fine sheet)
+     Layer 3: Matte uncoated paper tooth (periodic directional micrograin)
+     Layer 4: Subtle handmade slurry pulp-formation clouding
+     Layer 5: Upward-lifted torn cotton perimeter & 7-tone exposed fibres
+     Layer 6: Warm diffuse contact, mid, ambient & localized lift shadows
+   ========================================================================== */
+
+:root {
+  /* --- Core Material Colour Tokens (calibrated to Waveform reference) --- */
+  --paper-page-bg: #ebe1d8;
+  --paper-sheet-bg: #f9f4ee;
+  --paper-inset-bg: #f3ece4;
+  --paper-inset-warm-bg: #efe5dc;
+  --paper-label-bg: #f8f2ec;
+  --paper-highlight: #fffdfb;
+  --paper-ink: #211f1d;
+  --paper-ink-muted: #5e544c;
+  --paper-shadow-rgb: 102, 81, 63;
+
+  /* Optional absorbed pigment treatment (not a separate paper stock) */
+  --paper-mustard: #ecc05b;
+  --paper-mustard-deep: #ddb04a;
+
+  /* --- Global Material Tuning Parameters --- */
+  --paper-fibre-opacity: 1;
+  --paper-grain-intensity: 1;
+  --paper-shadow-intensity: 1;
+  --paper-edge-roughness: 1;
+
+  /* --- Non-Repeating Prime Tile Dimensions (scale-invariant across widths) --- */
+  --paper-tile-fibres-lg: 293px;
+  --paper-tile-fibres-sm: 197px;
+  --paper-tile-grain: 211px;
+  --paper-tile-pulp: 389px;
+
+  /* --- Procedurally Hydrated Seamless Texture Channels (JS-injected Data URIs) --- */
+  /* Variant A (.paper-page): fuller cotton-rag fibre weave */
+  --paper-fibres-lg: none;
+  --paper-fibres-sm: none;
+  --paper-grain-tile: none;
+  --paper-pulp-tile: none;
+
+  /* Variant B / C / D (.paper-sheet, .paper-inset, .paper-label): finer, smoother sheet stock */
+  --paper-sheet-fibres-lg: none;
+  --paper-sheet-fibres-sm: none;
+  --paper-sheet-grain-tile: none;
+  --paper-sheet-pulp-tile: none;
+}
+
+/* --------------------------------------------------------------------------
+   VARIANT A: .paper-page
+   Continuous warm ivory handmade cotton-rag page surface (no card boundary).
+   -------------------------------------------------------------------------- */
+.paper-page {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--paper-page-bg);
+  color: var(--paper-ink);
+  background-image:
+    var(--paper-grain-tile),
+    var(--paper-pulp-tile),
+    linear-gradient(178deg, rgba(255, 252, 247, 0.24) 0%, transparent 38%, rgba(112, 91, 73, 0.045) 100%);
+  background-size:
+    var(--paper-tile-grain) var(--paper-tile-grain),
+    var(--paper-tile-pulp) var(--paper-tile-pulp),
+    100% 100%;
+  background-repeat: repeat, repeat, no-repeat;
+}
+
+/* Separate fibre overlay on .paper-page so --paper-fibre-opacity controls fibres cleanly */
+.paper-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--paper-fibres-lg), var(--paper-fibres-sm);
+  background-size:
+    var(--paper-tile-fibres-lg) var(--paper-tile-fibres-lg),
+    var(--paper-tile-fibres-sm) var(--paper-tile-fibres-sm);
+  background-repeat: repeat;
+  opacity: var(--paper-fibre-opacity);
+}
+
+/* Local scoped modifier when rendering .paper-page inside a specimen frame */
+.paper-page--local::before {
+  position: absolute;
+  z-index: 0;
+}
+
+.paper-page--local > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* --------------------------------------------------------------------------
+   SHARED PHYSICAL SUBSTRATE ARCHITECTURE
+   Applies cleanly to .paper-sheet, .paper-inset, and .paper-label.
+   Content remains 100% crisp and unaffected by edge displacement or clipping.
+   -------------------------------------------------------------------------- */
+.paper-sheet,
+.paper-inset,
+.paper-label {
+  position: relative;
+  isolation: isolate;
+  color: var(--paper-ink);
+
+  /* Default internal tokens overridden per variant */
+  --_bg: var(--paper-sheet-bg);
+  --_radius: 12px;
+  --_bleed: 9px;
+  --_fibre-scale: 0.92;
+  --_fibres-lg-layer: var(--paper-sheet-fibres-lg);
+  --_fibres-sm-layer: var(--paper-sheet-fibres-sm);
+  --_grain-layer: var(--paper-sheet-grain-tile);
+  --_pulp-layer: var(--paper-sheet-pulp-tile);
+  --_edge-filter: url(#paper-deckle-sheet);
+  --_clip-filter: url(#paper-clip-sheet);
+
+  /* Multi-tier warm silhouette shadow defaults (fallback before JS hydration) */
+  --_shadow-occlude-y: 0.6px;
+  --_shadow-occlude-blur: 1.2px;
+  --_shadow-occlude-alpha: 0.14;
+  --_shadow-contact-y: 2.2px;
+  --_shadow-contact-blur: 3px;
+  --_shadow-contact-alpha: 0.17;
+  --_shadow-mid-y: 6.5px;
+  --_shadow-mid-blur: 11px;
+  --_shadow-mid-alpha: 0.12;
+  --_shadow-ambient-y: 14px;
+  --_shadow-ambient-blur: 24px;
+  --_shadow-ambient-alpha: 0.08;
+
+  --_tone-top: rgba(255, 254, 251, 0.52);
+  --_tone-bottom: rgba(122, 100, 81, 0.042);
+  --_torn-clip: none;
+}
+
+/* Layer 1 (Base) + Layer 3 (Smoother Micrograin) + Layer 4 (Subtle Pulp Clouding)
+   + Layer 5 (Upward-Lifted Torn Edge Fallback) + Layer 6 (Multi-layer Warm Shadows) */
+.paper-sheet::before,
+.paper-inset::before,
+.paper-label::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--_bleed) * -1);
+  z-index: -2;
+  pointer-events: none;
+  border-radius: calc(var(--_radius) + var(--_bleed));
+  background-color: var(--_bg);
+  background-image:
+    var(--_grain-layer),
+    var(--_pulp-layer),
+    linear-gradient(177deg, var(--_tone-top) 0%, transparent 34%, var(--_tone-bottom) 100%),
+    radial-gradient(92% 72% at 24% 12%, rgba(255, 253, 250, 0.3) 0%, transparent 64%);
+  background-size:
+    var(--paper-tile-grain) var(--paper-tile-grain),
+    var(--paper-tile-pulp) var(--paper-tile-pulp),
+    100% 100%,
+    100% 100%;
+  background-repeat: repeat, repeat, no-repeat, no-repeat;
+  filter:
+    var(--_edge-filter)
+    drop-shadow(
+      0 var(--_shadow-occlude-y) var(--_shadow-occlude-blur)
+      rgba(var(--paper-shadow-rgb), calc(var(--_shadow-occlude-alpha) * var(--paper-shadow-intensity)))
+    )
+    drop-shadow(
+      0 var(--_shadow-contact-y) var(--_shadow-contact-blur)
+      rgba(var(--paper-shadow-rgb), calc(var(--_shadow-contact-alpha) * var(--paper-shadow-intensity)))
+    )
+    drop-shadow(
+      0 var(--_shadow-mid-y) var(--_shadow-mid-blur)
+      rgba(var(--paper-shadow-rgb), calc(var(--_shadow-mid-alpha) * var(--paper-shadow-intensity)))
+    )
+    drop-shadow(
+      0 var(--_shadow-ambient-y) var(--_shadow-ambient-blur)
+      rgba(var(--paper-shadow-rgb), calc(var(--_shadow-ambient-alpha) * var(--paper-shadow-intensity)))
+    );
+  will-change: filter;
+}
+
+/* Layer 2 (Fine Seamless Vector Cotton Fibres)
+   Clipped pixel-for-pixel to the exact same torn silhouette as ::before. */
+.paper-sheet::after,
+.paper-inset::after,
+.paper-label::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--_bleed) * -1);
+  z-index: -1;
+  pointer-events: none;
+  border-radius: calc(var(--_radius) + var(--_bleed));
+  background-image: var(--_fibres-lg-layer), var(--_fibres-sm-layer);
+  background-size:
+    var(--paper-tile-fibres-lg) var(--paper-tile-fibres-lg),
+    var(--paper-tile-fibres-sm) var(--paper-tile-fibres-sm);
+  background-repeat: repeat;
+  opacity: calc(var(--paper-fibre-opacity) * var(--_fibre-scale));
+  filter: var(--_clip-filter);
+}
+
+/* Hydrated Phase 3 Exact-Contour Torn Substrate:
+   Locks main surface & interior fibres 1:1 to the procedural torn boundary
+   while delegating upward-lifted lip, exposed fibres & localized shadows
+   to dedicated non-interactive SVG layers (.paper-edge-under / .paper-edge-over). */
+.paper-sheet.paper-torn-hydrated::before,
+.paper-inset.paper-torn-hydrated::before,
+.paper-label.paper-torn-hydrated::before,
+.paper-sheet.paper-torn-hydrated::after,
+.paper-inset.paper-torn-hydrated::after,
+.paper-label.paper-torn-hydrated::after {
+  inset: 0;
+  border-radius: 0;
+  filter: none;
+  will-change: auto;
+  clip-path: var(--_torn-clip);
+  -webkit-clip-path: var(--_torn-clip);
+}
+
+/* Non-interactive SVG layers for upward-lifted torn lips, exposed fibres & shadows */
+.paper-edge-layer {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  user-select: none;
+}
+
+.paper-edge-under {
+  z-index: -3;
+}
+
+.paper-edge-over {
+  z-index: 0;
+}
+
+.paper-edge-shadows {
+  opacity: clamp(0, var(--paper-shadow-intensity), 2);
+}
+
+.paper-fibre-shadows {
+  opacity: clamp(0, var(--paper-shadow-intensity), 2);
+}
+
+.paper-edge-fibres-group {
+  opacity: clamp(0.15, calc(0.45 + var(--paper-fibre-opacity) * 0.55), 1.45);
+}
+
+/* Keep real user content crisply above paper substrate & edge layers */
+.paper-sheet > :not(.paper-edge-layer),
+.paper-inset > :not(.paper-edge-layer),
+.paper-label > :not(.paper-edge-layer) {
+  position: relative;
+  z-index: 1;
+}
+
+/* --------------------------------------------------------------------------
+   VARIANT B: .paper-sheet
+   Lighter, cleaner ivory handmade sheet with finer fibres & lifted torn edges.
+   -------------------------------------------------------------------------- */
+.paper-sheet {
+  --_bg: var(--paper-sheet-bg);
+  --_radius: 12px;
+  --_bleed: 9px;
+  --_fibre-scale: 0.9;
+  --_edge-filter: url(#paper-deckle-sheet);
+  --_clip-filter: url(#paper-clip-sheet);
+}
+
+/* --------------------------------------------------------------------------
+   VARIANT C: .paper-inset
+   Nested paper slip placed inside a raised sheet — subtle tonal & depth shift.
+   -------------------------------------------------------------------------- */
+.paper-inset {
+  --_bg: var(--paper-inset-bg);
+  --_radius: 10px;
+  --_bleed: 7px;
+  --_fibre-scale: 0.86;
+  --_edge-filter: url(#paper-deckle-inset);
+  --_clip-filter: url(#paper-clip-inset);
+  --_shadow-occlude-y: 0.4px;
+  --_shadow-occlude-blur: 0.9px;
+  --_shadow-occlude-alpha: 0.11;
+  --_shadow-contact-y: 1.4px;
+  --_shadow-contact-blur: 2.2px;
+  --_shadow-contact-alpha: 0.13;
+  --_shadow-mid-y: 4px;
+  --_shadow-mid-blur: 7px;
+  --_shadow-mid-alpha: 0.08;
+  --_shadow-ambient-y: 8px;
+  --_shadow-ambient-blur: 14px;
+  --_shadow-ambient-alpha: 0.05;
+  --_tone-top: rgba(255, 253, 249, 0.36);
+  --_tone-bottom: rgba(112, 91, 73, 0.055);
+}
+
+.paper-inset--warm {
+  --_bg: var(--paper-inset-warm-bg);
+}
+
+/* --------------------------------------------------------------------------
+   VARIANT D: .paper-label
+   Compact paper slip (footer badge or section tab) with restrained edges.
+   -------------------------------------------------------------------------- */
+.paper-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  --_bg: var(--paper-label-bg);
+  --_radius: 7px;
+  --_bleed: 6px;
+  --_fibre-scale: 0.85;
+  --_edge-filter: url(#paper-deckle-label);
+  --_clip-filter: url(#paper-clip-label);
+  --_shadow-occlude-y: 0.4px;
+  --_shadow-occlude-blur: 0.9px;
+  --_shadow-occlude-alpha: 0.11;
+  --_shadow-contact-y: 1.5px;
+  --_shadow-contact-blur: 2.2px;
+  --_shadow-contact-alpha: 0.15;
+  --_shadow-mid-y: 4px;
+  --_shadow-mid-blur: 7px;
+  --_shadow-mid-alpha: 0.09;
+  --_shadow-ambient-y: 7px;
+  --_shadow-ambient-blur: 12px;
+  --_shadow-ambient-alpha: 0.055;
+}
+
+/* Optional absorbed pigment treatment for Variant D (same paper stock, dyed wash) */
+.paper-tint-mustard {
+  --_bg: var(--paper-mustard);
+  --_tone-top: rgba(255, 247, 224, 0.42);
+  --_tone-bottom: rgba(154, 108, 28, 0.14);
+  --_fibre-scale: 0.78;
+}

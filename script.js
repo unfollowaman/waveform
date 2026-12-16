@@ -1349,14 +1349,16 @@ function runPreviewLoop() {
     }
 
     // Position playhead on overview
-    const duration = decodedAudioBuffer.duration;
-    const w = getEditorWidth();
-    const leftPx = (mappedTime / duration) * w;
-    playheadLine.style.left = `${leftPx}px`;
-    if (playheadReadout) {
-      playheadReadout.textContent = formatDurationDetailed(mappedTime);
+    if (playheadLine) {
+      const duration = decodedAudioBuffer.duration;
+      const w = getEditorWidth();
+      const leftPx = (mappedTime / duration) * w;
+      playheadLine.style.left = `${leftPx}px`;
+      if (playheadReadout) {
+        playheadReadout.textContent = formatDurationDetailed(mappedTime);
+      }
+      playheadLine.classList.remove("hidden");
     }
-    playheadLine.classList.remove("hidden");
   }
 
   // Frequency analysis details: get Byte Frequency Data

@@ -1,0 +1,2262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Waveform — Handmade Cotton-Rag Paper Material Lab</title>
+
+  <!-- Typography: Editorial serif + clean geometric sans + mono for dev labels -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS for responsive Test Lab layout utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style id="waveform-paper-material-css">
+    /* ==========================================================================
+       WAVEFORM — REUSABLE HANDMADE COTTON-RAG PAPER MATERIAL SYSTEM
+       Self-contained, content-independent 6-layer material architecture:
+         Layer 1: Warm ivory cotton-rag base & subtle directional surface tone
+         Layer 2: Seamless prime-tiled vector cotton fibres (page vs fine sheet)
+         Layer 3: Matte uncoated paper tooth (periodic directional micrograin)
+         Layer 4: Subtle handmade slurry pulp-formation clouding
+         Layer 5: Upward-lifted torn cotton perimeter & 7-tone exposed fibres
+         Layer 6: Warm diffuse contact, mid, ambient & localized lift shadows
+       ========================================================================== */
+
+    :root {
+      /* --- Core Material Colour Tokens (calibrated to Waveform reference) --- */
+      --paper-page-bg: #ebe1d8;
+      --paper-sheet-bg: #f9f4ee;
+      --paper-inset-bg: #f3ece4;
+      --paper-inset-warm-bg: #efe5dc;
+      --paper-label-bg: #f8f2ec;
+      --paper-highlight: #fffdfb;
+      --paper-ink: #211f1d;
+      --paper-ink-muted: #5e544c;
+      --paper-shadow-rgb: 102, 81, 63;
+
+      /* Optional absorbed pigment treatment (not a separate paper stock) */
+      --paper-mustard: #ecc05b;
+      --paper-mustard-deep: #ddb04a;
+
+      /* --- Global Material Tuning Parameters --- */
+      --paper-fibre-opacity: 1;
+      --paper-grain-intensity: 1;
+      --paper-shadow-intensity: 1;
+      --paper-edge-roughness: 1;
+
+      /* --- Non-Repeating Prime Tile Dimensions (scale-invariant across widths) --- */
+      --paper-tile-fibres-lg: 293px;
+      --paper-tile-fibres-sm: 197px;
+      --paper-tile-grain: 211px;
+      --paper-tile-pulp: 389px;
+
+      /* --- Procedurally Hydrated Seamless Texture Channels (JS-injected Data URIs) --- */
+      /* Variant A (.paper-page): fuller cotton-rag fibre weave */
+      --paper-fibres-lg: none;
+      --paper-fibres-sm: none;
+      --paper-grain-tile: none;
+      --paper-pulp-tile: none;
+
+      /* Variant B / C / D (.paper-sheet, .paper-inset, .paper-label): finer, smoother sheet stock */
+      --paper-sheet-fibres-lg: none;
+      --paper-sheet-fibres-sm: none;
+      --paper-sheet-grain-tile: none;
+      --paper-sheet-pulp-tile: none;
+    }
+
+    /* --------------------------------------------------------------------------
+       VARIANT A: .paper-page
+       Continuous warm ivory handmade cotton-rag page surface (no card boundary).
+       -------------------------------------------------------------------------- */
+    .paper-page {
+      position: relative;
+      isolation: isolate;
+      background-color: var(--paper-page-bg);
+      color: var(--paper-ink);
+      background-image:
+        var(--paper-grain-tile),
+        var(--paper-pulp-tile),
+        linear-gradient(178deg, rgba(255, 252, 247, 0.24) 0%, transparent 38%, rgba(112, 91, 73, 0.045) 100%);
+      background-size:
+        var(--paper-tile-grain) var(--paper-tile-grain),
+        var(--paper-tile-pulp) var(--paper-tile-pulp),
+        100% 100%;
+      background-repeat: repeat, repeat, no-repeat;
+    }
+
+    /* Separate fibre overlay on .paper-page so --paper-fibre-opacity controls fibres cleanly */
+    .paper-page::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image: var(--paper-fibres-lg), var(--paper-fibres-sm);
+      background-size:
+        var(--paper-tile-fibres-lg) var(--paper-tile-fibres-lg),
+        var(--paper-tile-fibres-sm) var(--paper-tile-fibres-sm);
+      background-repeat: repeat;
+      opacity: var(--paper-fibre-opacity);
+    }
+
+    /* Local scoped modifier when rendering .paper-page inside a specimen frame */
+    .paper-page--local::before {
+      position: absolute;
+      z-index: 0;
+    }
+
+    .paper-page--local > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* --------------------------------------------------------------------------
+       SHARED PHYSICAL SUBSTRATE ARCHITECTURE
+       Applies cleanly to .paper-sheet, .paper-inset, and .paper-label.
+       Content remains 100% crisp and unaffected by edge displacement or clipping.
+       -------------------------------------------------------------------------- */
+    .paper-sheet,
+    .paper-inset,
+    .paper-label {
+      position: relative;
+      isolation: isolate;
+      color: var(--paper-ink);
+
+      /* Default internal tokens overridden per variant */
+      --_bg: var(--paper-sheet-bg);
+      --_radius: 12px;
+      --_bleed: 9px;
+      --_fibre-scale: 0.92;
+      --_fibres-lg-layer: var(--paper-sheet-fibres-lg);
+      --_fibres-sm-layer: var(--paper-sheet-fibres-sm);
+      --_grain-layer: var(--paper-sheet-grain-tile);
+      --_pulp-layer: var(--paper-sheet-pulp-tile);
+      --_edge-filter: url(#paper-deckle-sheet);
+      --_clip-filter: url(#paper-clip-sheet);
+
+      /* Multi-tier warm silhouette shadow defaults (fallback before JS hydration) */
+      --_shadow-occlude-y: 0.6px;
+      --_shadow-occlude-blur: 1.2px;
+      --_shadow-occlude-alpha: 0.14;
+      --_shadow-contact-y: 2.2px;
+      --_shadow-contact-blur: 3px;
+      --_shadow-contact-alpha: 0.17;
+      --_shadow-mid-y: 6.5px;
+      --_shadow-mid-blur: 11px;
+      --_shadow-mid-alpha: 0.12;
+      --_shadow-ambient-y: 14px;
+      --_shadow-ambient-blur: 24px;
+      --_shadow-ambient-alpha: 0.08;
+
+      --_tone-top: rgba(255, 254, 251, 0.52);
+      --_tone-bottom: rgba(122, 100, 81, 0.042);
+      --_torn-clip: none;
+    }
+
+    /* Layer 1 (Base) + Layer 3 (Smoother Micrograin) + Layer 4 (Subtle Pulp Clouding)
+       + Layer 5 (Upward-Lifted Torn Edge Fallback) + Layer 6 (Multi-layer Warm Shadows) */
+    .paper-sheet::before,
+    .paper-inset::before,
+    .paper-label::before {
+      content: "";
+      position: absolute;
+      inset: calc(var(--_bleed) * -1);
+      z-index: -2;
+      pointer-events: none;
+      border-radius: calc(var(--_radius) + var(--_bleed));
+      background-color: var(--_bg);
+      background-image:
+        var(--_grain-layer),
+        var(--_pulp-layer),
+        linear-gradient(177deg, var(--_tone-top) 0%, transparent 34%, var(--_tone-bottom) 100%),
+        radial-gradient(92% 72% at 24% 12%, rgba(255, 253, 250, 0.3) 0%, transparent 64%);
+      background-size:
+        var(--paper-tile-grain) var(--paper-tile-grain),
+        var(--paper-tile-pulp) var(--paper-tile-pulp),
+        100% 100%,
+        100% 100%;
+      background-repeat: repeat, repeat, no-repeat, no-repeat;
+      filter:
+        var(--_edge-filter)
+        drop-shadow(
+          0 var(--_shadow-occlude-y) var(--_shadow-occlude-blur)
+          rgba(var(--paper-shadow-rgb), calc(var(--_shadow-occlude-alpha) * var(--paper-shadow-intensity)))
+        )
+        drop-shadow(
+          0 var(--_shadow-contact-y) var(--_shadow-contact-blur)
+          rgba(var(--paper-shadow-rgb), calc(var(--_shadow-contact-alpha) * var(--paper-shadow-intensity)))
+        )
+        drop-shadow(
+          0 var(--_shadow-mid-y) var(--_shadow-mid-blur)
+          rgba(var(--paper-shadow-rgb), calc(var(--_shadow-mid-alpha) * var(--paper-shadow-intensity)))
+        )
+        drop-shadow(
+          0 var(--_shadow-ambient-y) var(--_shadow-ambient-blur)
+          rgba(var(--paper-shadow-rgb), calc(var(--_shadow-ambient-alpha) * var(--paper-shadow-intensity)))
+        );
+      will-change: filter;
+    }
+
+    /* Layer 2 (Fine Seamless Vector Cotton Fibres)
+       Clipped pixel-for-pixel to the exact same torn silhouette as ::before. */
+    .paper-sheet::after,
+    .paper-inset::after,
+    .paper-label::after {
+      content: "";
+      position: absolute;
+      inset: calc(var(--_bleed) * -1);
+      z-index: -1;
+      pointer-events: none;
+      border-radius: calc(var(--_radius) + var(--_bleed));
+      background-image: var(--_fibres-lg-layer), var(--_fibres-sm-layer);
+      background-size:
+        var(--paper-tile-fibres-lg) var(--paper-tile-fibres-lg),
+        var(--paper-tile-fibres-sm) var(--paper-tile-fibres-sm);
+      background-repeat: repeat;
+      opacity: calc(var(--paper-fibre-opacity) * var(--_fibre-scale));
+      filter: var(--_clip-filter);
+    }
+
+    /* Hydrated Phase 3 Exact-Contour Torn Substrate:
+       Locks main surface & interior fibres 1:1 to the procedural torn boundary
+       while delegating upward-lifted lip, exposed fibres & localized shadows
+       to dedicated non-interactive SVG layers (.paper-edge-under / .paper-edge-over). */
+    .paper-sheet.paper-torn-hydrated::before,
+    .paper-inset.paper-torn-hydrated::before,
+    .paper-label.paper-torn-hydrated::before,
+    .paper-sheet.paper-torn-hydrated::after,
+    .paper-inset.paper-torn-hydrated::after,
+    .paper-label.paper-torn-hydrated::after {
+      inset: 0;
+      border-radius: 0;
+      filter: none;
+      will-change: auto;
+      clip-path: var(--_torn-clip);
+      -webkit-clip-path: var(--_torn-clip);
+    }
+
+    /* Non-interactive SVG layers for upward-lifted torn lips, exposed fibres & shadows */
+    .paper-edge-layer {
+      position: absolute;
+      pointer-events: none;
+      overflow: visible;
+      user-select: none;
+    }
+
+    .paper-edge-under {
+      z-index: -3;
+    }
+
+    .paper-edge-over {
+      z-index: 0;
+    }
+
+    .paper-edge-shadows {
+      opacity: clamp(0, var(--paper-shadow-intensity), 2);
+    }
+
+    .paper-fibre-shadows {
+      opacity: clamp(0, var(--paper-shadow-intensity), 2);
+    }
+
+    .paper-edge-fibres-group {
+      opacity: clamp(0.15, calc(0.45 + var(--paper-fibre-opacity) * 0.55), 1.45);
+    }
+
+    /* Keep real user content crisply above paper substrate & edge layers */
+    .paper-sheet > :not(.paper-edge-layer),
+    .paper-inset > :not(.paper-edge-layer),
+    .paper-label > :not(.paper-edge-layer) {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* --------------------------------------------------------------------------
+       VARIANT B: .paper-sheet
+       Lighter, cleaner ivory handmade sheet with finer fibres & lifted torn edges.
+       -------------------------------------------------------------------------- */
+    .paper-sheet {
+      --_bg: var(--paper-sheet-bg);
+      --_radius: 12px;
+      --_bleed: 9px;
+      --_fibre-scale: 0.9;
+      --_edge-filter: url(#paper-deckle-sheet);
+      --_clip-filter: url(#paper-clip-sheet);
+    }
+
+    /* --------------------------------------------------------------------------
+       VARIANT C: .paper-inset
+       Nested paper slip placed inside a raised sheet — subtle tonal & depth shift.
+       -------------------------------------------------------------------------- */
+    .paper-inset {
+      --_bg: var(--paper-inset-bg);
+      --_radius: 10px;
+      --_bleed: 7px;
+      --_fibre-scale: 0.86;
+      --_edge-filter: url(#paper-deckle-inset);
+      --_clip-filter: url(#paper-clip-inset);
+      --_shadow-occlude-y: 0.4px;
+      --_shadow-occlude-blur: 0.9px;
+      --_shadow-occlude-alpha: 0.11;
+      --_shadow-contact-y: 1.4px;
+      --_shadow-contact-blur: 2.2px;
+      --_shadow-contact-alpha: 0.13;
+      --_shadow-mid-y: 4px;
+      --_shadow-mid-blur: 7px;
+      --_shadow-mid-alpha: 0.08;
+      --_shadow-ambient-y: 8px;
+      --_shadow-ambient-blur: 14px;
+      --_shadow-ambient-alpha: 0.05;
+      --_tone-top: rgba(255, 253, 249, 0.36);
+      --_tone-bottom: rgba(112, 91, 73, 0.055);
+    }
+
+    .paper-inset--warm {
+      --_bg: var(--paper-inset-warm-bg);
+    }
+
+    /* --------------------------------------------------------------------------
+       VARIANT D: .paper-label
+       Compact paper slip (footer badge or section tab) with restrained edges.
+       -------------------------------------------------------------------------- */
+    .paper-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      --_bg: var(--paper-label-bg);
+      --_radius: 7px;
+      --_bleed: 6px;
+      --_fibre-scale: 0.85;
+      --_edge-filter: url(#paper-deckle-label);
+      --_clip-filter: url(#paper-clip-label);
+      --_shadow-occlude-y: 0.4px;
+      --_shadow-occlude-blur: 0.9px;
+      --_shadow-occlude-alpha: 0.11;
+      --_shadow-contact-y: 1.5px;
+      --_shadow-contact-blur: 2.2px;
+      --_shadow-contact-alpha: 0.15;
+      --_shadow-mid-y: 4px;
+      --_shadow-mid-blur: 7px;
+      --_shadow-mid-alpha: 0.09;
+      --_shadow-ambient-y: 7px;
+      --_shadow-ambient-blur: 12px;
+      --_shadow-ambient-alpha: 0.055;
+    }
+
+    /* Optional absorbed pigment treatment for Variant D (same paper stock, dyed wash) */
+    .paper-tint-mustard {
+      --_bg: var(--paper-mustard);
+      --_tone-top: rgba(255, 247, 224, 0.42);
+      --_tone-bottom: rgba(154, 108, 28, 0.14);
+      --_fibre-scale: 0.78;
+    }
+
+    /* ==========================================================================
+       TEST LAB PRESENTATION & OPTICAL LOUPE STYLES (NON-PRODUCTION)
+       ========================================================================== */
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .font-editorial {
+      font-family: "Newsreader", Georgia, "Times New Roman", serif;
+    }
+
+    .font-mono-tech {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .lab-specimen-tag {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.6875rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--paper-ink-muted);
+    }
+
+    .lab-divider {
+      height: 1px;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(33, 31, 29, 0.18) 12%,
+        rgba(33, 31, 29, 0.18) 88%,
+        transparent 100%
+      );
+    }
+
+    /* Comparison frame cards */
+    .compare-frame {
+      min-height: 158px;
+      border-radius: 12px;
+      border: 1px solid rgba(33, 31, 29, 0.12);
+      overflow: hidden;
+    }
+
+    .compare-sheet-swatch {
+      position: relative;
+      min-height: 158px;
+      border-radius: 12px;
+      border: 1px solid rgba(33, 31, 29, 0.12);
+      overflow: hidden;
+      background-color: var(--paper-sheet-bg);
+      background-image:
+        var(--paper-sheet-grain-tile),
+        var(--paper-sheet-pulp-tile),
+        linear-gradient(177deg, rgba(255, 254, 251, 0.52) 0%, transparent 40%, rgba(122, 100, 81, 0.04) 100%);
+      background-size:
+        var(--paper-tile-grain) var(--paper-tile-grain),
+        var(--paper-tile-pulp) var(--paper-tile-pulp),
+        100% 100%;
+      background-repeat: repeat, repeat, no-repeat;
+    }
+
+    .compare-sheet-swatch::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: var(--paper-sheet-fibres-lg), var(--paper-sheet-fibres-sm);
+      background-size:
+        var(--paper-tile-fibres-lg) var(--paper-tile-fibres-lg),
+        var(--paper-tile-fibres-sm) var(--paper-tile-fibres-sm);
+      background-repeat: repeat;
+      opacity: calc(var(--paper-fibre-opacity) * 0.9);
+    }
+
+    /* Optical Loupe Close-Up Specimen */
+    .macro-viewport {
+      --macro-zoom: 3.2;
+      position: relative;
+      width: 100%;
+      height: 290px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(33, 31, 29, 0.16);
+      box-shadow: inset 0 1px 6px rgba(102, 81, 63, 0.12);
+      isolation: isolate;
+    }
+
+    @media (min-width: 640px) {
+      .macro-viewport {
+        height: 330px;
+      }
+    }
+
+    .macro-page-layer {
+      position: absolute;
+      inset: 0;
+      background-color: var(--paper-page-bg);
+      background-image:
+        var(--paper-fibres-lg),
+        var(--paper-fibres-sm),
+        var(--paper-grain-tile),
+        var(--paper-pulp-tile);
+      background-size:
+        calc(var(--paper-tile-fibres-lg) * var(--macro-zoom)) calc(var(--paper-tile-fibres-lg) * var(--macro-zoom)),
+        calc(var(--paper-tile-fibres-sm) * var(--macro-zoom)) calc(var(--paper-tile-fibres-sm) * var(--macro-zoom)),
+        calc(var(--paper-tile-grain) * var(--macro-zoom)) calc(var(--paper-tile-grain) * var(--macro-zoom)),
+        calc(var(--paper-tile-pulp) * var(--macro-zoom)) calc(var(--paper-tile-pulp) * var(--macro-zoom));
+      background-repeat: repeat;
+    }
+
+    .macro-sheet-stage {
+      position: absolute;
+      top: 32px;
+      left: 32px;
+      right: 32px;
+      bottom: 52px;
+      isolation: isolate;
+    }
+
+    @media (min-width: 640px) {
+      .macro-sheet-stage {
+        top: 36px;
+        left: 48px;
+        right: 48px;
+        bottom: 56px;
+      }
+    }
+
+    .macro-sheet-corner {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background-color: var(--paper-sheet-bg);
+      background-image:
+        var(--paper-sheet-grain-tile),
+        var(--paper-sheet-pulp-tile),
+        linear-gradient(177deg, rgba(255, 254, 251, 0.55) 0%, transparent 45%);
+      background-size:
+        calc(var(--paper-tile-grain) * var(--macro-zoom)) calc(var(--paper-tile-grain) * var(--macro-zoom)),
+        calc(var(--paper-tile-pulp) * var(--macro-zoom)) calc(var(--paper-tile-pulp) * var(--macro-zoom)),
+        100% 100%;
+      background-repeat: repeat, repeat, no-repeat;
+      clip-path: var(--_macro-clip, inset(0 round 38px));
+      -webkit-clip-path: var(--_macro-clip, inset(0 round 38px));
+    }
+
+    .macro-sheet-fibres {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-image: var(--paper-sheet-fibres-lg), var(--paper-sheet-fibres-sm);
+      background-size:
+        calc(var(--paper-tile-fibres-lg) * var(--macro-zoom)) calc(var(--paper-tile-fibres-lg) * var(--macro-zoom)),
+        calc(var(--paper-tile-fibres-sm) * var(--macro-zoom)) calc(var(--paper-tile-fibres-sm) * var(--macro-zoom));
+      background-repeat: repeat;
+      opacity: calc(var(--paper-fibre-opacity) * 0.88);
+      clip-path: var(--_macro-clip, inset(0 round 38px));
+      -webkit-clip-path: var(--_macro-clip, inset(0 round 38px));
+      pointer-events: none;
+    }
+
+    /* Layer isolation modes inside the Optical Loupe */
+    .macro-viewport[data-mode="fibres"] .macro-page-layer {
+      background-image: var(--paper-fibres-lg), var(--paper-fibres-sm);
+      background-size:
+        calc(var(--paper-tile-fibres-lg) * var(--macro-zoom)) calc(var(--paper-tile-fibres-lg) * var(--macro-zoom)),
+        calc(var(--paper-tile-fibres-sm) * var(--macro-zoom)) calc(var(--paper-tile-fibres-sm) * var(--macro-zoom));
+    }
+    .macro-viewport[data-mode="fibres"] .macro-sheet-corner {
+      background-image: none;
+    }
+    .macro-viewport[data-mode="fibres"] .macro-sheet-fibres {
+      opacity: calc(var(--paper-fibre-opacity) * 1.4);
+    }
+
+    .macro-viewport[data-mode="grain"] .macro-page-layer {
+      background-image: var(--paper-grain-tile), var(--paper-pulp-tile);
+      background-size:
+        calc(var(--paper-tile-grain) * var(--macro-zoom)) calc(var(--paper-tile-grain) * var(--macro-zoom)),
+        calc(var(--paper-tile-pulp) * var(--macro-zoom)) calc(var(--paper-tile-pulp) * var(--macro-zoom));
+    }
+    .macro-viewport[data-mode="grain"] .macro-sheet-fibres {
+      opacity: 0;
+    }
+
+    .macro-viewport[data-mode="edge"] .macro-page-layer {
+      background-image: none;
+      background-color: #e4d8cc;
+    }
+    .macro-viewport[data-mode="edge"] .macro-sheet-corner {
+      background-image: none;
+    }
+    .macro-viewport[data-mode="edge"] .macro-sheet-fibres {
+      opacity: 0.25;
+    }
+
+    .macro-reticle {
+      position: absolute;
+      inset: 12px;
+      border: 1px dashed rgba(33, 31, 29, 0.14);
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    /* Development-only floating inspector styling */
+    .dev-panel {
+      background: rgba(33, 31, 29, 0.94);
+      color: #f4ebe5;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(248, 240, 234, 0.14);
+      box-shadow: 0 12px 32px rgba(20, 16, 12, 0.32);
+    }
+
+    .dev-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(248, 240, 234, 0.22);
+      outline: none;
+    }
+
+    .dev-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ecc05b;
+      border: 2px solid #211f1d;
+      cursor: pointer;
+    }
+
+    .dev-slider::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ecc05b;
+      border: 2px solid #211f1d;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body class="paper-page min-h-screen antialiased selection:bg-[#ECC05B]/40 selection:text-[#211F1D]">
+
+  <!-- =========================================================================
+       INLINE SVG FILTER DEFINITIONS (PRODUCTION ASSET — ZERO VISUAL FOOTPRINT)
+       ========================================================================= -->
+  <svg
+    id="waveform-paper-svg-defs"
+    aria-hidden="true"
+    focusable="false"
+    style="position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none;"
+  >
+    <defs>
+      <!-- Shared Phase 3 Shadow & Torn-Lip Softening Filters -->
+      <filter id="paper-shadow-ambient" x="-14%" y="-14%" width="128%" height="136%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="11.5" />
+      </filter>
+      <filter id="paper-shadow-mid" x="-10%" y="-10%" width="120%" height="128%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="5.2" />
+      </filter>
+      <filter id="paper-shadow-contact" x="-6%" y="-6%" width="112%" height="118%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="1.6" />
+      </filter>
+      <filter id="paper-shadow-lift" x="-12%" y="-12%" width="124%" height="132%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="3.1" />
+      </filter>
+      <filter id="paper-shadow-fibre" x="-12%" y="-12%" width="124%" height="128%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="0.65" />
+      </filter>
+      <filter id="paper-shadow-fibre-macro" x="-14%" y="-14%" width="128%" height="132%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="1.65" />
+      </filter>
+      <filter id="paper-lip-soft" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="0.45" />
+      </filter>
+
+      <!-- Fallback Filter Pair 1: Raised Sheet (.paper-sheet) -->
+      <filter id="paper-deckle-sheet" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="erode" radius="8" result="erodedAlpha" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.0105 0.012" numOctaves="3" seed="14" result="macroNoise" />
+        <feDisplacementMap id="disp-sheet-macro" in="erodedAlpha" in2="macroNoise" scale="11.5" xChannelSelector="R" yChannelSelector="G" result="macroEdge" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.095 0.105" numOctaves="3" seed="42" result="microNoise" />
+        <feDisplacementMap id="disp-sheet-micro" in="macroEdge" in2="microNoise" scale="4.8" xChannelSelector="R" yChannelSelector="G" result="rawDeckle" />
+        <feGaussianBlur in="rawDeckle" stdDeviation="0.4" result="softDeckle" />
+        <feComponentTransfer in="softDeckle" result="deckleAlpha">
+          <feFuncA type="linear" slope="1.55" intercept="-0.25" />
+        </feComponentTransfer>
+        <feComposite in="SourceGraphic" in2="deckleAlpha" operator="in" result="cutPaper" />
+
+        <feMorphology in="deckleAlpha" operator="dilate" radius="1.15" result="flangeExpand" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.075 0.095" numOctaves="2" seed="97" result="lipNoise" />
+        <feDisplacementMap id="disp-sheet-lip" in="flangeExpand" in2="lipNoise" scale="3.0" xChannelSelector="R" yChannelSelector="G" result="lipAlphaRaw" />
+        <feComponentTransfer in="lipAlphaRaw" result="lipAlpha">
+          <feFuncA type="linear" slope="1.4" intercept="-0.22" />
+        </feComponentTransfer>
+        <feFlood flood-color="#FBF6EF" flood-opacity="0.96" result="lipColor" />
+        <feComposite in="lipColor" in2="lipAlpha" operator="in" result="liftedFlange" />
+
+        <feMorphology in="deckleAlpha" operator="erode" radius="1.6" result="innerMask" />
+        <feComposite in="deckleAlpha" in2="innerMask" operator="out" result="rimBand" />
+        <feGaussianBlur in="rimBand" stdDeviation="0.7" result="rimBlur" />
+        <feFlood flood-color="#FFFDFB" flood-opacity="0.76" result="rimLight" />
+        <feComposite in="rimLight" in2="rimBlur" operator="in" result="rimLit" />
+        <feComposite in="rimLit" in2="deckleAlpha" operator="in" result="liftedHighlight" />
+
+        <feMerge>
+          <feMergeNode in="liftedFlange" />
+          <feMergeNode in="cutPaper" />
+          <feMergeNode in="liftedHighlight" />
+        </feMerge>
+      </filter>
+
+      <filter id="paper-clip-sheet" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="erode" radius="8" result="erodedAlpha" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.0105 0.012" numOctaves="3" seed="14" result="macroNoise" />
+        <feDisplacementMap id="clip-sheet-macro" in="erodedAlpha" in2="macroNoise" scale="11.5" xChannelSelector="R" yChannelSelector="G" result="macroEdge" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.095 0.105" numOctaves="3" seed="42" result="microNoise" />
+        <feDisplacementMap id="clip-sheet-micro" in="macroEdge" in2="microNoise" scale="4.8" xChannelSelector="R" yChannelSelector="G" result="rawDeckle" />
+        <feGaussianBlur in="rawDeckle" stdDeviation="0.4" result="softDeckle" />
+        <feComponentTransfer in="softDeckle" result="deckleAlpha">
+          <feFuncA type="linear" slope="1.55" intercept="-0.25" />
+        </feComponentTransfer>
+        <feComposite in="SourceGraphic" in2="deckleAlpha" operator="in" />
+      </filter>
+
+      <!-- Fallback Filter Pair 2: Nested Paper Surface (.paper-inset) -->
+      <filter id="paper-deckle-inset" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="erode" radius="6" result="erodedAlpha" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.016" numOctaves="3" seed="29" result="macroNoise" />
+        <feDisplacementMap id="disp-inset-macro" in="erodedAlpha" in2="macroNoise" scale="7.4" xChannelSelector="R" yChannelSelector="G" result="macroEdge" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.11 0.12" numOctaves="3" seed="71" result="microNoise" />
+        <feDisplacementMap id="disp-inset-micro" in="macroEdge" in2="microNoise" scale="3.4" xChannelSelector="R" yChannelSelector="G" result="rawDeckle" />
+        <feGaussianBlur in="rawDeckle" stdDeviation="0.35" result="softDeckle" />
+        <feComponentTransfer in="softDeckle" result="deckleAlpha">
+          <feFuncA type="linear" slope="1.48" intercept="-0.22" />
+        </feComponentTransfer>
+        <feComposite in="SourceGraphic" in2="deckleAlpha" operator="in" result="cutPaper" />
+
+        <feMorphology in="deckleAlpha" operator="erode" radius="1.2" result="innerMask" />
+        <feComposite in="deckleAlpha" in2="innerMask" operator="out" result="rimBand" />
+        <feGaussianBlur in="rimBand" stdDeviation="0.55" result="rimBlur" />
+        <feFlood flood-color="#FFFDFB" flood-opacity="0.65" result="rimLight" />
+        <feComposite in="rimLight" in2="rimBlur" operator="in" result="rimLit" />
+        <feComposite in="rimLit" in2="deckleAlpha" operator="in" result="liftedHighlight" />
+
+        <feMerge>
+          <feMergeNode in="cutPaper" />
+          <feMergeNode in="liftedHighlight" />
+        </feMerge>
+      </filter>
+
+      <filter id="paper-clip-inset" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="erode" radius="6" result="erodedAlpha" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.016" numOctaves="3" seed="29" result="macroNoise" />
+        <feDisplacementMap id="clip-inset-macro" in="erodedAlpha" in2="macroNoise" scale="7.4" xChannelSelector="R" yChannelSelector="G" result="macroEdge" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.11 0.12" numOctaves="3" seed="71" result="microNoise" />
+        <feDisplacementMap id="clip-inset-micro" in="macroEdge" in2="microNoise" scale="3.4" xChannelSelector="R" yChannelSelector="G" result="rawDeckle" />
+        <feGaussianBlur in="rawDeckle" stdDeviation="0.35" result="softDeckle" />
+        <feComponentTransfer in="softDeckle" result="deckleAlpha">
+          <feFuncA type="linear" slope="1.48" intercept="-0.22" />
+        </feComponentTransfer>
+        <feComposite in="SourceGraphic" in2="deckleAlpha" operator="in" />
+      </filter>
+
+      <!-- Fallback Filter Pair 3: Small Paper Label (.paper-label) -->
+      <filter id="paper-deckle-label" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="erode" radius="5" result="erodedAlpha" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="3" seed="53" result="macroNoise" />
+        <feDisplacementMap id="disp-label-macro" in="erodedAlpha" in2="macroNoise" scale="6.4" xChannelSelector="R" yChannelSelector="G" result="macroEdge" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.125 0.135" numOctaves="3" seed="88" result="microNoise" />
+        <feDisplacementMap id="disp-label-micro" in="macroEdge" in2="microNoise" scale="3.0" xChannelSelector="R" yChannelSelector="G" result="rawDeckle" />
+        <feGaussianBlur in="rawDeckle" stdDeviation="0.32" result="softDeckle" />
+        <feComponentTransfer in="softDeckle" result="deckleAlpha">
+          <feFuncA type="linear" slope="1.5" intercept="-0.23" />
+        </feComponentTransfer>
+        <feComposite in="SourceGraphic" in2="deckleAlpha" operator="in" result="cutPaper" />
+
+        <feMorphology in="deckleAlpha" operator="erode" radius="1.0" result="innerMask" />
+        <feComposite in="deckleAlpha" in2="innerMask" operator="out" result="rimBand" />
+        <feGaussianBlur in="rimBand" stdDeviation="0.45" result="rimBlur" />
+        <feFlood flood-color="#FFFDF8" flood-opacity="0.58" result="rimLight" />
+        <feComposite in="rimLight" in2="rimBlur" operator="in" result="rimLit" />
+        <feComposite in="rimLit" in2="deckleAlpha" operator="in" result="liftedHighlight" />
+
+        <feMerge>
+          <feMergeNode in="cutPaper" />
+          <feMergeNode in="liftedHighlight" />
+        </feMerge>
+      </filter>
+
+      <filter id="paper-clip-label" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="erode" radius="5" result="erodedAlpha" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="3" seed="53" result="macroNoise" />
+        <feDisplacementMap id="clip-label-macro" in="erodedAlpha" in2="macroNoise" scale="6.4" xChannelSelector="R" yChannelSelector="G" result="macroEdge" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.125 0.135" numOctaves="3" seed="88" result="microNoise" />
+        <feDisplacementMap id="clip-label-micro" in="macroEdge" in2="microNoise" scale="3.0" xChannelSelector="R" yChannelSelector="G" result="rawDeckle" />
+        <feGaussianBlur in="rawDeckle" stdDeviation="0.32" result="softDeckle" />
+        <feComponentTransfer in="softDeckle" result="deckleAlpha">
+          <feFuncA type="linear" slope="1.5" intercept="-0.23" />
+        </feComponentTransfer>
+        <feComposite in="SourceGraphic" in2="deckleAlpha" operator="in" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- =========================================================================
+       STANDALONE VISUAL MATERIAL TEST LAB
+       Minimal presentation so the handmade cotton-rag paper receives all focus.
+       ========================================================================= -->
+  <main class="relative z-10 w-full max-w-4xl mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-28">
+
+    <!-- Minimal Test Lab Header -->
+    <header class="mb-10 sm:mb-14">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <p class="lab-specimen-tag">Waveform · Material Engineering Lab · Phase 3</p>
+        <p class="lab-specimen-tag text-[#211F1D]/70">Variant A: .paper-page (active canvas)</p>
+      </div>
+      <h1 class="font-editorial text-2xl sm:text-3xl font-medium tracking-tight text-[#211F1D]">
+        Handmade Ivory Cotton-Rag Paper System
+      </h1>
+      <p class="text-sm text-[#5E544C] mt-1.5 max-w-2xl leading-relaxed">
+        Four physical applications of one reusable digital paper stock: continuous page paper,
+        upward-lifted raised sheet with 7-tone exposed torn fibres, nested paper slip, and compact label.
+      </p>
+      <div class="lab-divider mt-5"></div>
+    </header>
+
+    <!-- =======================================================================
+         SECTION 1: PHASE 3 COMPARISON STRIP (A vs B vs SEATED TOGETHER)
+         ======================================================================= -->
+    <section aria-label="Material Separation Comparison" class="mb-12 sm:mb-16">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3.5">
+        <p class="lab-specimen-tag">Phase 3 Verification · <span class="text-[#211F1D] font-medium">Lifted Torn Perimeter &amp; Exposed Fibres</span></p>
+        <p class="text-xs text-[#5E544C]">Variant A baseline vs. refined Variant B vs. upward-lifted torn edge on page</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        <!-- 1. Background Material (Variant A) -->
+        <div>
+          <div class="compare-frame paper-page paper-page--local p-4 flex flex-col justify-between">
+            <span class="text-[10px] font-mono-tech uppercase tracking-wider text-[#5E544C]">01 · Page stock (.paper-page)</span>
+            <div>
+              <p class="font-editorial text-sm text-[#211F1D]">Warm ivory baseline</p>
+              <p class="text-[11px] font-mono-tech text-[#887C71] mt-0.5">#EBE1D8 · Fuller cotton fibres</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Refined Raised Sheet Surface (Variant B) -->
+        <div>
+          <div class="compare-sheet-swatch p-4 flex flex-col justify-between">
+            <span class="relative z-10 text-[10px] font-mono-tech uppercase tracking-wider text-[#5E544C]">02 · Raised face (.paper-sheet)</span>
+            <div class="relative z-10">
+              <p class="font-editorial text-sm text-[#211F1D]">Lighter, cleaner ivory</p>
+              <p class="text-[11px] font-mono-tech text-[#887C71] mt-0.5">#F9F4EE · Finer fibres &amp; smoother tooth</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Seated Relationship (Variant B resting physically on Variant A) -->
+        <div>
+          <div class="compare-frame paper-page paper-page--local p-4 flex flex-col justify-between">
+            <span class="text-[10px] font-mono-tech uppercase tracking-wider text-[#5E544C]">03 · Seated together (B on A)</span>
+            <div class="paper-sheet px-4 py-3.5 mt-3 mb-1">
+              <p class="font-editorial text-sm text-[#211F1D] leading-tight">Upward-lifted torn edge</p>
+              <p class="text-[11px] font-mono-tech text-[#887C71] mt-1">Luminous torn lip + varied exposed fibres</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         SECTION 2: VARIANT B (.paper-sheet) + NESTED VARIANT C (.paper-inset)
+         Includes scale-invariance width controls to prove zero texture stretching.
+         ======================================================================= -->
+    <section aria-label="Raised Paper Sheet and Nested Surface" class="mb-12 sm:mb-16">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <p class="lab-specimen-tag">Variant B · <span class="text-[#211F1D] font-medium">.paper-sheet</span></p>
+          <p class="text-xs text-[#5E544C] mt-0.5">Primary raised cotton-rag sheet with lifted torn perimeter and nested Variant C slips</p>
+        </div>
+
+        <!-- Width test toggle proving fibre & torn-edge scale invariance -->
+        <div class="inline-flex items-center gap-1 rounded-lg border border-[#211F1D]/20 bg-[#F9F4EE]/55 p-0.5 text-[11px] font-mono-tech">
+          <span class="px-2 text-[#5E544C]">Width:</span>
+          <button type="button" data-sheet-width="100%" class="sheet-width-btn px-2.5 py-1 rounded-md bg-[#211F1D] text-[#F5EDE6] cursor-pointer">100%</button>
+          <button type="button" data-sheet-width="72%" class="sheet-width-btn px-2.5 py-1 rounded-md text-[#5E544C] hover:text-[#211F1D] cursor-pointer">72%</button>
+          <button type="button" data-sheet-width="48%" class="sheet-width-btn px-2.5 py-1 rounded-md text-[#5E544C] hover:text-[#211F1D] cursor-pointer">48%</button>
+        </div>
+      </div>
+
+      <!-- Primary Raised Sheet Specimen -->
+      <div id="raisedSheetSpecimen" class="paper-sheet mx-auto transition-[max-width] duration-300 px-6 py-7 sm:px-9 sm:py-9" style="max-width: 100%;">
+        <!-- Top row showing Variant D with optional mustard wash inside a raised sheet -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-7">
+          <span class="paper-label paper-tint-mustard px-3.5 py-1.5 font-editorial text-sm sm:text-base font-medium text-[#211F1D]">
+            1. Raised paper sheet
+          </span>
+          <span class="lab-specimen-tag">Upward-lifted torn lip · Exposed cotton fibres · Warm separation</span>
+        </div>
+
+        <div class="max-w-xl mb-8">
+          <h2 class="font-editorial text-xl sm:text-2xl font-medium text-[#211F1D] leading-snug">
+            Fine cotton-rag sheet resting over continuous page stock
+          </h2>
+          <p class="text-sm text-[#5E544C] mt-2 leading-relaxed">
+            Text and interior elements sit crisply above the substrate. Resizing this panel preserves
+            exact 1:1 cotton fibre scale, matte tooth grain, and organic torn-edge density without stretching.
+          </p>
+        </div>
+
+        <!-- Variant C: Nested Paper Surfaces inside Variant B -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6">
+          <div class="paper-inset px-5 py-5">
+            <p class="lab-specimen-tag mb-2">Variant C · .paper-inset</p>
+            <p class="font-editorial text-base font-medium text-[#211F1D]">
+              Nested paper surface
+            </p>
+            <p class="text-xs text-[#5E544C] mt-1.5 leading-relaxed">
+              Same cotton-rag paper family with slightly closer contact, subtle tonal step
+              (<span class="font-mono-tech">#F3ECE4</span>), and restrained exposed edge fibres.
+            </p>
+          </div>
+
+          <div class="paper-inset paper-inset--warm px-5 py-5">
+            <p class="lab-specimen-tag mb-2">Variant C · .paper-inset--warm</p>
+            <p class="font-editorial text-base font-medium text-[#211F1D]">
+              Warm nested paper slip
+            </p>
+            <p class="text-xs text-[#5E544C] mt-1.5 leading-relaxed">
+              Slightly warmer cotton-ivory step (<span class="font-mono-tech">#EFE5DC</span>) for
+              secondary panels, audio player wells, or form containers.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         SECTION 3: VARIANT D (.paper-label) SPECIMENS
+         ======================================================================= -->
+    <section aria-label="Small Paper Label Specimens" class="mb-12 sm:mb-16">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+        <p class="lab-specimen-tag">Variant D · <span class="text-[#211F1D] font-medium">.paper-label</span></p>
+        <p class="text-xs text-[#5E544C]">Compact cotton slip — neutral stock + optional absorbed mustard wash</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 sm:gap-5 py-2">
+        <div class="paper-label px-4 py-2 font-editorial italic text-sm sm:text-base text-[#211F1D]">
+          Neutral ivory paper label
+        </div>
+
+        <div class="paper-label paper-tint-mustard px-4 py-2 font-editorial text-sm sm:text-base font-medium text-[#211F1D]">
+          2. Optional mustard wash
+        </div>
+
+        <div class="paper-label px-3.5 py-1.5 text-xs font-mono-tech text-[#5E544C]">
+          00:24 · 24-bit cotton stock
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         SECTION 4: OPTICAL LOUPE CLOSE-UP SPECIMEN
+         Inspect magnified torn lip, 7-tone fibres, upper highlights & micrograin.
+         ======================================================================= -->
+    <section aria-label="Close-Up Material Specimen">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+        <div>
+          <p class="lab-specimen-tag">Optical Loupe · <span class="text-[#211F1D] font-medium">Close-Up Torn Edge &amp; Fibre Physics</span></p>
+          <p class="text-xs text-[#5E544C] mt-0.5">Upward-lifted torn lip, 7-tone exposed cotton fibres, upper highlights, and underside shadows</p>
+        </div>
+
+        <!-- Layer isolation & optical magnification switches -->
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
+          <div class="inline-flex rounded-lg border border-[#211F1D]/20 overflow-hidden bg-[#F5EDE6]/50">
+            <button type="button" data-macro-mode="composite" class="macro-mode-btn px-2.5 py-1.5 bg-[#211F1D] text-[#F5EDE6] cursor-pointer">Full</button>
+            <button type="button" data-macro-mode="edge" class="macro-mode-btn px-2.5 py-1.5 text-[#5E544C] hover:text-[#211F1D] cursor-pointer">Edge</button>
+            <button type="button" data-macro-mode="fibres" class="macro-mode-btn px-2.5 py-1.5 text-[#5E544C] hover:text-[#211F1D] cursor-pointer">Fibres</button>
+            <button type="button" data-macro-mode="grain" class="macro-mode-btn px-2.5 py-1.5 text-[#5E544C] hover:text-[#211F1D] cursor-pointer">Tooth</button>
+          </div>
+
+          <div class="inline-flex rounded-lg border border-[#211F1D]/20 overflow-hidden bg-[#F5EDE6]/50">
+            <button type="button" data-macro-zoom="1.8" class="macro-zoom-btn px-2.5 py-1.5 text-[#5E544C] hover:text-[#211F1D] cursor-pointer">1.8×</button>
+            <button type="button" data-macro-zoom="3.2" class="macro-zoom-btn px-2.5 py-1.5 bg-[#211F1D] text-[#F5EDE6] cursor-pointer">3.2×</button>
+            <button type="button" data-macro-zoom="4.6" class="macro-zoom-btn px-2.5 py-1.5 text-[#5E544C] hover:text-[#211F1D] cursor-pointer">4.6×</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="macroViewport" class="macro-viewport" data-mode="composite">
+        <!-- Magnified .paper-page underlayer -->
+        <div class="macro-page-layer"></div>
+
+        <!-- Magnified .paper-sheet corner resting above .paper-page with live Phase 3 torn fibres -->
+        <div id="macroSheetStage" class="macro-sheet-stage">
+          <div id="macroSheetCorner" class="macro-sheet-corner"></div>
+          <div id="macroSheetFibres" class="macro-sheet-fibres"></div>
+        </div>
+
+        <!-- Subtle optical reticle -->
+        <div class="macro-reticle"></div>
+
+        <!-- Minimal specimen callout labels inside loupe -->
+        <div class="absolute top-3 left-3.5 px-2 py-0.5 rounded bg-[#211F1D]/75 text-[#F5EDE6] text-[10px] font-mono-tech tracking-wider uppercase pointer-events-none">
+          .paper-page (under)
+        </div>
+        <div class="absolute bottom-3.5 right-3.5 px-2.5 py-1 rounded bg-[#211F1D]/75 text-[#F5EDE6] text-[10px] font-mono-tech tracking-wider uppercase pointer-events-none">
+          .paper-sheet lifted torn lip + fibres · <span id="macroZoomReadout">3.2×</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Minimal Footer Label Specimen -->
+    <footer class="mt-14 flex items-center justify-center gap-4">
+      <span class="flex-1 lab-divider"></span>
+      <span class="paper-label px-4 py-1.5 font-editorial italic text-xs sm:text-sm text-[#211F1D]">
+        Waveform Paper Material · Cotton Rag 300 gsm
+      </span>
+      <span class="flex-1 lab-divider"></span>
+    </footer>
+  </main>
+
+  <!-- =========================================================================
+       DEVELOPMENT-ONLY MATERIAL INSPECTION CONTROLS (NON-PRODUCTION)
+       ========================================================================= -->
+  <aside
+    aria-label="Development Material Inspector"
+    class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 max-w-[calc(100vw-2rem)]"
+  >
+    <!-- Status Toast (never uses alert()) -->
+    <div
+      id="labToast"
+      role="status"
+      aria-live="polite"
+      class="hidden px-3.5 py-2 rounded-lg bg-[#211F1D] text-[#F8F0EA] text-xs font-mono-tech shadow-lg border border-[#F8F0EA]/15"
+    ></div>
+
+    <!-- Collapsible Inspector Drawer -->
+    <div id="devDrawer" class="dev-panel hidden w-80 max-w-full rounded-2xl p-4 text-xs">
+      <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#F8F0EA]/15">
+        <div>
+          <p class="font-mono-tech text-[10px] uppercase tracking-wider text-[#ECC05B]">Dev-Only Inspector</p>
+          <p class="text-[11px] text-[#F4EBE5]/75">Live material parameter tuning</p>
+        </div>
+        <button
+          type="button"
+          id="btnResetMaterial"
+          class="px-2.5 py-1 rounded-md border border-[#F8F0EA]/20 hover:bg-[#F8F0EA]/10 text-[11px] font-mono-tech cursor-pointer"
+        >
+          Reset
+        </button>
+      </div>
+
+      <div class="space-y-3.5">
+        <!-- Fibre Visibility -->
+        <div>
+          <div class="flex justify-between font-mono-tech text-[11px] mb-1">
+            <label for="ctrlFibre">Fibre visibility</label>
+            <span id="valFibre" class="text-[#ECC05B]">100%</span>
+          </div>
+          <input id="ctrlFibre" class="dev-slider" type="range" min="0" max="1.8" step="0.05" value="1" />
+        </div>
+
+        <!-- Grain / Tooth Intensity -->
+        <div>
+          <div class="flex justify-between font-mono-tech text-[11px] mb-1">
+            <label for="ctrlGrain">Micrograin / tooth</label>
+            <span id="valGrain" class="text-[#ECC05B]">100%</span>
+          </div>
+          <input id="ctrlGrain" class="dev-slider" type="range" min="0" max="1.8" step="0.05" value="1" />
+        </div>
+
+        <!-- Shadow Intensity -->
+        <div>
+          <div class="flex justify-between font-mono-tech text-[11px] mb-1">
+            <label for="ctrlShadow">Shadow intensity</label>
+            <span id="valShadow" class="text-[#ECC05B]">100%</span>
+          </div>
+          <input id="ctrlShadow" class="dev-slider" type="range" min="0" max="1.8" step="0.05" value="1" />
+        </div>
+
+        <!-- Edge Irregularity & Fibre Projection -->
+        <div>
+          <div class="flex justify-between font-mono-tech text-[11px] mb-1">
+            <label for="ctrlEdge">Torn edge &amp; lift</label>
+            <span id="valEdge" class="text-[#ECC05B]">100%</span>
+          </div>
+          <input id="ctrlEdge" class="dev-slider" type="range" min="0" max="1.8" step="0.05" value="1" />
+        </div>
+
+        <!-- Paper Sheet Base Colour -->
+        <div class="flex items-center justify-between pt-1">
+          <label for="ctrlColor" class="font-mono-tech text-[11px]">Raised sheet ivory</label>
+          <div class="flex items-center gap-2">
+            <span id="valColor" class="font-mono-tech text-[11px] text-[#F4EBE5]/80">#F9F4EE</span>
+            <input
+              id="ctrlColor"
+              type="color"
+              value="#f9f4ee"
+              class="w-7 h-7 rounded-md cursor-pointer bg-transparent border border-[#F8F0EA]/25"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Production Export Helper -->
+      <div class="mt-4 pt-3 border-t border-[#F8F0EA]/15">
+        <button
+          type="button"
+          id="btnCopyProduction"
+          class="w-full py-2 px-3 rounded-lg bg-[#ECC05B] hover:bg-[#f2ca6b] text-[#211F1D] font-mono-tech font-medium text-[11px] cursor-pointer transition-colors"
+        >
+          Copy Production CSS + SVG
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Toggle Button -->
+    <button
+      type="button"
+      id="btnToggleDev"
+      aria-expanded="false"
+      aria-controls="devDrawer"
+      class="dev-panel px-4 py-2.5 rounded-full font-mono-tech text-xs flex items-center gap-2 cursor-pointer hover:border-[#ECC05B]/60 transition-colors"
+    >
+      <span class="w-2 h-2 rounded-full bg-[#ECC05B]"></span>
+      <span>Dev Inspector</span>
+    </button>
+  </aside>
+
+  <!-- =========================================================================
+       PROCEDURAL SEAMLESS COTTON-RAG TEXTURE & PHASE 3 TORN-EDGE ENGINE
+       ========================================================================= -->
+  <script>
+    (function () {
+      "use strict";
+
+      const rootStyle = document.documentElement.style;
+
+      /* ----------------------------------------------------------------------
+         1. DETERMINISTIC PRNG (Mulberry32)
+         Guarantees reproducible handmade paper grain & torn edges across loads.
+         ---------------------------------------------------------------------- */
+      function createRng(seed) {
+        let s = seed >>> 0;
+        return function () {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      /* ----------------------------------------------------------------------
+         2. LAYER 2 — SEAMLESS VECTOR COTTON FIBRE TILE GENERATOR
+         Toroidally wraps every curved cotton strand across all 9 tile offsets
+         so zero tile seams ever appear, using non-repeating prime sizes.
+         ---------------------------------------------------------------------- */
+      function buildFibreTileDataUri(config) {
+        const {
+          size,
+          seed,
+          count,
+          lenMin,
+          lenMax,
+          wMin,
+          wMax,
+          darkOpacity,
+          lightOpacity,
+          speckCount
+        } = config;
+        const rand = createRng(seed);
+        const paths = [];
+        const fmt = (n) => n.toFixed(1);
+
+        const darkPalette = ["#8B7662", "#9D8875", "#7C6855", "#A69381"];
+        const lightPalette = ["#FFFDFB", "#FAF4EC", "#F6EFE6"];
+
+        for (let i = 0; i < count; i++) {
+          const x0 = rand() * size;
+          const y0 = rand() * size;
+          // Gentle horizontal-biased organic cellulose orientation with full natural scatter
+          const angle = rand() * Math.PI * 2;
+          const len = lenMin + Math.pow(rand(), 1.35) * (lenMax - lenMin);
+          const x2 = x0 + Math.cos(angle) * len;
+          const y2 = y0 + Math.sin(angle) * len;
+
+          // Slight organic curve
+          const midX = (x0 + x2) * 0.5;
+          const midY = (y0 + y2) * 0.5;
+          const bend = (rand() - 0.5) * len * 0.48;
+          const cx = midX - Math.sin(angle) * bend;
+          const cy = midY + Math.cos(angle) * bend;
+
+          const isLight = rand() < 0.44;
+          const color = isLight
+            ? lightPalette[Math.floor(rand() * lightPalette.length)]
+            : darkPalette[Math.floor(rand() * darkPalette.length)];
+          const op = (isLight ? lightOpacity : darkOpacity) * (0.48 + rand() * 0.72);
+          const sw = wMin + Math.pow(rand(), 1.4) * (wMax - wMin);
+
+          // Determine which wrap offsets are needed near tile boundaries
+          const minX = Math.min(x0, cx, x2);
+          const maxX = Math.max(x0, cx, x2);
+          const minY = Math.min(y0, cy, y2);
+          const maxY = Math.max(y0, cy, y2);
+
+          const oxList = [0];
+          if (minX < 0) oxList.push(size);
+          if (maxX > size) oxList.push(-size);
+
+          const oyList = [0];
+          if (minY < 0) oyList.push(size);
+          if (maxY > size) oyList.push(-size);
+
+          for (let a = 0; a < oxList.length; a++) {
+            for (let b = 0; b < oyList.length; b++) {
+              const dx = oxList[a];
+              const dy = oyList[b];
+              paths.push(
+                `<path d="M${fmt(x0 + dx)} ${fmt(y0 + dy)} Q${fmt(cx + dx)} ${fmt(cy + dy)} ${fmt(x2 + dx)} ${fmt(y2 + dy)}" ` +
+                `stroke="${color}" stroke-opacity="${op.toFixed(3)}" stroke-width="${sw.toFixed(2)}"/>`
+              );
+            }
+          }
+        }
+
+        // Ultra-delicate natural cotton pulp flecks (tiny warm mineral & cellulose inclusions)
+        for (let i = 0; i < speckCount; i++) {
+          const sx = rand() * size;
+          const sy = rand() * size;
+          const sr = 0.25 + rand() * 0.48;
+          const sop = darkOpacity * (0.35 + rand() * 0.55);
+          paths.push(
+            `<circle cx="${fmt(sx)}" cy="${fmt(sy)}" r="${sr.toFixed(2)}" fill="#8A7460" fill-opacity="${sop.toFixed(3)}" stroke="none"/>`
+          );
+        }
+
+        const svg =
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
+          `<g fill="none" stroke-linecap="round">${paths.join("")}</g></svg>`;
+
+        return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+      }
+
+      /* ----------------------------------------------------------------------
+         3. LAYER 3 & 4 — PERIODIC MATTE TOOTH (MICROGRAIN) & PULP CLOUDING
+         Uses exact periodic canvas value-noise + grazing top-left slope lighting
+         to create velvety, uncoated cotton paper tooth without harsh noise.
+         ---------------------------------------------------------------------- */
+      function makePeriodicNoiseGrid(gridN, seed) {
+        const rand = createRng(seed);
+        const grid = new Float32Array(gridN * gridN);
+        for (let i = 0; i < grid.length; i++) grid[i] = rand();
+        return function sample(u, v) {
+          const x = ((u % 1) + 1) % 1 * gridN;
+          const y = ((v % 1) + 1) % 1 * gridN;
+          const x0 = Math.floor(x);
+          const y0 = Math.floor(y);
+          const x1 = (x0 + 1) % gridN;
+          const y1 = (y0 + 1) % gridN;
+          const fx = x - x0;
+          const fy = y - y0;
+          const sx = fx * fx * (3 - 2 * fx);
+          const sy = fy * fy * (3 - 2 * fy);
+          const n00 = grid[y0 * gridN + x0];
+          const n10 = grid[y0 * gridN + x1];
+          const n01 = grid[y1 * gridN + x0];
+          const n11 = grid[y1 * gridN + x1];
+          const nx0 = n00 + (n10 - n00) * sx;
+          const nx1 = n01 + (n11 - n01) * sx;
+          return nx0 + (nx1 - nx0) * sy;
+        };
+      }
+
+      function buildMatteToothDataUri(size, seed, strength) {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const img = ctx.createImageData(size, size);
+        const data = img.data;
+
+        const gFine = makePeriodicNoiseGrid(Math.round(size / 2.6), seed);
+        const gMed = makePeriodicNoiseGrid(Math.round(size / 6.5), seed + 17);
+        const gMicro = makePeriodicNoiseGrid(Math.round(size / 1.4), seed + 53);
+
+        // Compute heightfield for smooth directional top-left matte tooth embossing
+        const hField = new Float32Array(size * size);
+        for (let y = 0; y < size; y++) {
+          const v = y / size;
+          for (let x = 0; x < size; x++) {
+            const u = x / size;
+            hField[y * size + x] =
+              gMicro(u, v) * 0.42 +
+              gFine(u, v) * 0.36 +
+              gMed(u, v) * 0.22;
+          }
+        }
+
+        for (let y = 0; y < size; y++) {
+          const yPrev = (y - 1 + size) % size;
+          for (let x = 0; x < size; x++) {
+            const xPrev = (x - 1 + size) % size;
+            const idx = y * size + x;
+            const h = hField[idx];
+            // Top-left grazing slope gives soft cotton tooth relief
+            const slope = (h - hField[y * size + xPrev]) * 0.6 + (h - hField[yPrev * size + x]) * 0.6;
+            const delta = slope * 1.45 + (h - 0.5) * 0.32;
+
+            const p = idx * 4;
+            if (delta >= 0) {
+              // Soft warm-white cellulose highlight
+              data[p] = 255;
+              data[p + 1] = 252;
+              data[p + 2] = 247;
+              data[p + 3] = Math.min(255, Math.round(delta * 56 * strength));
+            } else {
+              // Subtle warm-taupe matte micro-pocket
+              data[p] = 110;
+              data[p + 1] = 90;
+              data[p + 2] = 73;
+              data[p + 3] = Math.min(255, Math.round(-delta * 46 * strength));
+            }
+          }
+        }
+
+        ctx.putImageData(img, 0, 0);
+        return `url("${canvas.toDataURL("image/png")}")`;
+      }
+
+      function buildPulpCloudDataUri(size, seed, strength) {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const img = ctx.createImageData(size, size);
+        const data = img.data;
+
+        const gLow = makePeriodicNoiseGrid(5, seed);
+        const gMid = makePeriodicNoiseGrid(11, seed + 31);
+
+        for (let y = 0; y < size; y++) {
+          const v = y / size;
+          for (let x = 0; x < size; x++) {
+            const u = x / size;
+            const val = gLow(u, v) * 0.62 + gMid(u, v) * 0.38 - 0.5;
+            const p = (y * size + x) * 4;
+            if (val >= 0) {
+              data[p] = 255;
+              data[p + 1] = 251;
+              data[p + 2] = 246;
+              data[p + 3] = Math.min(255, Math.round(val * 34 * strength));
+            } else {
+              data[p] = 128;
+              data[p + 1] = 104;
+              data[p + 2] = 84;
+              data[p + 3] = Math.min(255, Math.round(-val * 28 * strength));
+            }
+          }
+        }
+
+        ctx.putImageData(img, 0, 0);
+        return `url("${canvas.toDataURL("image/png")}")`;
+      }
+
+      /* ----------------------------------------------------------------------
+         4. INITIALIZE ALL SEAMLESS MATERIAL TEXTURE CHANNELS
+         ---------------------------------------------------------------------- */
+      let currentGrainStrength = 1.0;
+
+      function applyGrainChannels(strength) {
+        currentGrainStrength = strength;
+        rootStyle.setProperty("--paper-grain-intensity", strength.toFixed(2));
+        // Variant A (.paper-page): richer uncoated tooth & gentle pulp clouding
+        rootStyle.setProperty("--paper-grain-tile", buildMatteToothDataUri(211, 6101, 0.92 * strength));
+        rootStyle.setProperty("--paper-pulp-tile", buildPulpCloudDataUri(196, 8219, 0.85 * strength));
+        // Variant B/C/D (.paper-sheet, .paper-inset, .paper-label): smoother, cleaner matte cotton tooth
+        rootStyle.setProperty("--paper-sheet-grain-tile", buildMatteToothDataUri(211, 6709, 0.54 * strength));
+        rootStyle.setProperty("--paper-sheet-pulp-tile", buildPulpCloudDataUri(196, 8831, 0.48 * strength));
+      }
+
+      function initMaterialTextures() {
+        // Variant A (.paper-page): fuller, naturally visible handmade cotton fibres
+        const pageFibresLg = buildFibreTileDataUri({
+          size: 293,
+          seed: 1049,
+          count: 340,
+          lenMin: 6,
+          lenMax: 24,
+          wMin: 0.34,
+          wMax: 0.88,
+          darkOpacity: 0.145,
+          lightOpacity: 0.28,
+          speckCount: 28
+        });
+        const pageFibresSm = buildFibreTileDataUri({
+          size: 197,
+          seed: 3371,
+          count: 260,
+          lenMin: 2.8,
+          lenMax: 11,
+          wMin: 0.24,
+          wMax: 0.56,
+          darkOpacity: 0.125,
+          lightOpacity: 0.24,
+          speckCount: 18
+        });
+
+        // Variant B/C/D (.paper-sheet): finer, shorter, more delicate cotton-rag fibres
+        const sheetFibresLg = buildFibreTileDataUri({
+          size: 293,
+          seed: 2411,
+          count: 290,
+          lenMin: 4.5,
+          lenMax: 16.5,
+          wMin: 0.24,
+          wMax: 0.54,
+          darkOpacity: 0.075,
+          lightOpacity: 0.18,
+          speckCount: 14
+        });
+        const sheetFibresSm = buildFibreTileDataUri({
+          size: 197,
+          seed: 5119,
+          count: 230,
+          lenMin: 2.2,
+          lenMax: 8.5,
+          wMin: 0.2,
+          wMax: 0.42,
+          darkOpacity: 0.068,
+          lightOpacity: 0.16,
+          speckCount: 10
+        });
+
+        rootStyle.setProperty("--paper-fibres-lg", pageFibresLg);
+        rootStyle.setProperty("--paper-fibres-sm", pageFibresSm);
+        rootStyle.setProperty("--paper-sheet-fibres-lg", sheetFibresLg);
+        rootStyle.setProperty("--paper-sheet-fibres-sm", sheetFibresSm);
+
+        applyGrainChannels(currentGrainStrength);
+      }
+
+      /* ----------------------------------------------------------------------
+         5. COLOUR HARMONY HELPER (PRESERVES NATURAL WARM IVORY FAMILY)
+         ---------------------------------------------------------------------- */
+      function clampByte(n) {
+        return Math.max(0, Math.min(255, Math.round(n)));
+      }
+
+      function shiftHexRgb(hex, dr, dg, db) {
+        const clean = hex.replace("#", "");
+        const num = parseInt(clean, 16);
+        const r = clampByte(((num >> 16) & 255) + dr);
+        const g = clampByte(((num >> 8) & 255) + dg);
+        const b = clampByte((num & 255) + db);
+        return "#" + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+      }
+
+      let currentEdgeRoughness = 1.0;
+      let currentSheetHex = "#f9f4ee";
+      let currentMacroZoom = 3.2;
+
+      function applyPaperColorFamily(sheetHex) {
+        const pageBg = shiftHexRgb(sheetHex, -14, -19, -22);
+        const insetBg = shiftHexRgb(sheetHex, -6, -8, -10);
+        const labelBg = shiftHexRgb(sheetHex, -1, -2, -2);
+
+        rootStyle.setProperty("--paper-sheet-bg", sheetHex);
+        rootStyle.setProperty("--paper-page-bg", pageBg);
+        rootStyle.setProperty("--paper-inset-bg", insetBg);
+        rootStyle.setProperty("--paper-label-bg", labelBg);
+
+        currentSheetHex = sheetHex;
+        if (typeof refreshAllTornEdges === "function") {
+          refreshAllTornEdges();
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         6. PHASE 3 — UPWARD-LIFTED TORN EDGE & EXPOSED FIBRE PHYSICS ENGINE
+         Generates content-independent, non-stretching responsive torn cotton
+         perimeters with:
+           - Organic irregular torn silhouette & softened imperfect corners
+           - Localized upward lift field (flat seated spans + lifted torn lips)
+           - Reversed lighting: luminous upward-catching torn cotton flange &
+             rim highlights on top, warm occlusion & ambient shadows underneath
+           - Individually varied 7-tone exposed cotton fibres with micro-clusters,
+             varied lengths/thicknesses/curl, upper highlights & underside shadows
+         ---------------------------------------------------------------------- */
+      const edgeScaleMap = [
+        { ids: ["disp-sheet-macro", "clip-sheet-macro"], base: 11.5 },
+        { ids: ["disp-sheet-micro", "clip-sheet-micro"], base: 4.8 },
+        { ids: ["disp-sheet-lip"], base: 3.0 },
+        { ids: ["disp-inset-macro", "clip-inset-macro"], base: 7.4 },
+        { ids: ["disp-inset-micro", "clip-inset-micro"], base: 3.4 },
+        { ids: ["disp-label-macro", "clip-label-macro"], base: 6.4 },
+        { ids: ["disp-label-micro", "clip-label-micro"], base: 3.0 }
+      ];
+
+      /* Restrained 7-tone handmade cotton-rag exposed fibre palette */
+      const NATURAL_FIBRE_PALETTE = [
+        { color: "#FFFEFC", weight: 0.17, opMin: 0.56, opMax: 0.88, bright: true },
+        { color: "#FAF4EC", weight: 0.23, opMin: 0.54, opMax: 0.86, bright: true },
+        { color: "#F3EAE0", weight: 0.21, opMin: 0.52, opMax: 0.84, bright: true },
+        { color: "#E6DACD", weight: 0.15, opMin: 0.46, opMax: 0.78, bright: false },
+        { color: "#C9BFB3", weight: 0.11, opMin: 0.34, opMax: 0.62, bright: false },
+        { color: "#AF9E8E", weight: 0.08, opMin: 0.28, opMax: 0.52, bright: false },
+        { color: "#8E7A68", weight: 0.05, opMin: 0.24, opMax: 0.42, bright: false }
+      ];
+
+      /* Harmonized dyed-cotton fibre palette for .paper-tint-mustard labels */
+      const MUSTARD_FIBRE_PALETTE = [
+        { color: "#FFF8E6", weight: 0.16, opMin: 0.54, opMax: 0.84, bright: true },
+        { color: "#F8E0A0", weight: 0.26, opMin: 0.55, opMax: 0.86, bright: true },
+        { color: "#F0CB74", weight: 0.24, opMin: 0.52, opMax: 0.84, bright: true },
+        { color: "#E3B85A", weight: 0.16, opMin: 0.46, opMax: 0.76, bright: false },
+        { color: "#CFA14B", weight: 0.10, opMin: 0.36, opMax: 0.62, bright: false },
+        { color: "#B3883D", weight: 0.08, opMin: 0.28, opMax: 0.48, bright: false }
+      ];
+
+      function pickWeightedTone(palette, rand) {
+        let r = rand();
+        for (let i = 0; i < palette.length; i++) {
+          r -= palette[i].weight;
+          if (r <= 0) return palette[i];
+        }
+        return palette[0];
+      }
+
+      function sampleRoundedRectPerimeter(w, h, radius, stepPx) {
+        const r = Math.max(2, Math.min(radius, w * 0.42, h * 0.42));
+        const topLen = Math.max(0, w - 2 * r);
+        const sideLen = Math.max(0, h - 2 * r);
+        const arcLen = Math.PI * 0.5 * r;
+        const total = 2 * topLen + 2 * sideLen + 4 * arcLen;
+        const count = Math.max(48, Math.round(total / stepPx));
+        const pts = [];
+
+        const segs = [
+          { type: "line", len: topLen, side: "top", x0: r, y0: 0, x1: w - r, y1: 0, nx: 0, ny: -1, tx: 1, ty: 0 },
+          { type: "arc", len: arcLen, side: "corner", cx: w - r, cy: r, a0: -Math.PI / 2, a1: 0 },
+          { type: "line", len: sideLen, side: "right", x0: w, y0: r, x1: w, y1: h - r, nx: 1, ny: 0, tx: 0, ty: 1 },
+          { type: "arc", len: arcLen, side: "corner", cx: w - r, cy: h - r, a0: 0, a1: Math.PI / 2 },
+          { type: "line", len: topLen, side: "bottom", x0: w - r, y0: h, x1: r, y1: h, nx: 0, ny: 1, tx: -1, ty: 0 },
+          { type: "arc", len: arcLen, side: "corner", cx: r, cy: h - r, a0: Math.PI / 2, a1: Math.PI },
+          { type: "line", len: sideLen, side: "left", x0: 0, y0: h - r, x1: 0, y1: r, nx: -1, ny: 0, tx: 0, ty: -1 },
+          { type: "arc", len: arcLen, side: "corner", cx: r, cy: r, a0: Math.PI, a1: Math.PI * 1.5 }
+        ];
+
+        for (let i = 0; i < count; i++) {
+          let dist = (i / count) * total;
+          let sIdx = 0;
+          while (sIdx < segs.length - 1 && dist > segs[sIdx].len) {
+            dist -= segs[sIdx].len;
+            sIdx++;
+          }
+          const seg = segs[sIdx];
+          const t = seg.len > 0 ? dist / seg.len : 0;
+
+          if (seg.type === "line") {
+            pts.push({
+              s: (i / count) * total,
+              u: i / count,
+              x: seg.x0 + (seg.x1 - seg.x0) * t,
+              y: seg.y0 + (seg.y1 - seg.y0) * t,
+              nx: seg.nx,
+              ny: seg.ny,
+              tx: seg.tx,
+              ty: seg.ty,
+              side: seg.side
+            });
+          } else {
+            const ang = seg.a0 + (seg.a1 - seg.a0) * t;
+            const nx = Math.cos(ang);
+            const ny = Math.sin(ang);
+            pts.push({
+              s: (i / count) * total,
+              u: i / count,
+              x: seg.cx + nx * r,
+              y: seg.cy + ny * r,
+              nx,
+              ny,
+              tx: -ny,
+              ty: nx,
+              side: "corner"
+            });
+          }
+        }
+
+        return { pts, total };
+      }
+
+      function createPeriodicWave(rand, harmonicPairs) {
+        const terms = harmonicPairs.map(([cycles, amp]) => ({
+          k: Math.max(1, Math.round(cycles)),
+          amp,
+          phase: rand() * Math.PI * 2
+        }));
+        return function (u) {
+          let sum = 0;
+          const tau = u * Math.PI * 2;
+          for (let i = 0; i < terms.length; i++) {
+            sum += Math.sin(tau * terms[i].k + terms[i].phase) * terms[i].amp;
+          }
+          return sum;
+        };
+      }
+
+      function buildClosedPathD(points) {
+        if (!points.length) return "";
+        const fmt = (n) => n.toFixed(2);
+        let d = `M ${fmt(points[0].x)} ${fmt(points[0].y)}`;
+        for (let i = 1; i < points.length; i++) {
+          d += ` L ${fmt(points[i].x)} ${fmt(points[i].y)}`;
+        }
+        return d + " Z";
+      }
+
+      function bpDensityStep(side, lift, baseSpacing) {
+        const sideFactor = side === "bottom" ? 0.82 : side === "corner" ? 1.15 : 1.0;
+        const liftFactor = 1.18 - lift * 0.42;
+        return Math.max(0.8, baseSpacing * sideFactor * liftFactor);
+      }
+
+      function synthesizeTornEdgeSvgMarkup(w, h, profile, seed, roughness, zoom) {
+        const z = zoom || 1;
+        const rand = createRng(seed);
+        const fmt = (n) => n.toFixed(2);
+        const effRough = Math.max(0, Math.min(2.0, roughness));
+
+        const stepPx = profile.step * z;
+        const { pts, total } = sampleRoundedRectPerimeter(w, h, profile.radius * z, stepPx);
+        const physTotal = total / z;
+
+        const macroWave = createPeriodicWave(rand, [
+          [Math.max(2, physTotal / 185), 0.72],
+          [Math.max(3, physTotal / 112), 0.56],
+          [Math.max(5, physTotal / 64), 0.36]
+        ]);
+        const microTearWave = createPeriodicWave(rand, [
+          [Math.max(8, physTotal / 27), 0.42],
+          [Math.max(14, physTotal / 14), 0.3],
+          [Math.max(24, physTotal / 8.5), 0.2]
+        ]);
+        const liftWave = createPeriodicWave(rand, [
+          [Math.max(2, physTotal / 210), 0.44],
+          [Math.max(4, physTotal / 95), 0.34],
+          [Math.max(7, physTotal / 48), 0.22]
+        ]);
+
+        const edgePts = [];
+        const flangePts = [];
+
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const sideMult =
+            p.side === "bottom" ? 1.24 :
+            p.side === "corner" ? 0.78 :
+            p.side === "top" ? 0.92 : 1.0;
+
+          const rawLift = 0.46 + liftWave(p.u) * 0.54;
+          const bottomBoost = p.side === "bottom" ? 0.14 : (p.side === "corner" ? -0.05 : 0);
+          const lift = Math.max(0.06, Math.min(1.0, (rawLift + bottomBoost) * (0.25 + 0.75 * Math.min(1.3, effRough))));
+
+          const microJitter = (rand() - 0.5) * 0.52 * profile.microAmp;
+          const disp =
+            (macroWave(p.u) * profile.macroAmp + microTearWave(p.u) * profile.microAmp + microJitter) *
+            sideMult *
+            effRough *
+            z;
+
+          const baseOffset = -0.8 * z + disp;
+          const ex = p.x + p.nx * baseOffset;
+          const ey = p.y + p.ny * baseOffset;
+
+          const flangeGrow =
+            (0.42 + lift * profile.flangeMax + rand() * 0.42) *
+            sideMult *
+            Math.min(1.45, effRough) *
+            z;
+
+          const liftY = p.side === "bottom" ? -lift * 0.45 * z * Math.min(1.3, effRough) : 0;
+
+          edgePts.push({
+            x: ex,
+            y: ey + liftY,
+            nx: p.nx,
+            ny: p.ny,
+            tx: p.tx,
+            ty: p.ty,
+            side: p.side,
+            lift,
+            s: p.s
+          });
+
+          flangePts.push({
+            x: ex + p.nx * flangeGrow,
+            y: ey + liftY + p.ny * flangeGrow
+          });
+        }
+
+        const clipPathD = buildClosedPathD(edgePts);
+        const flangePathD = buildClosedPathD(flangePts);
+
+        const liftedShadowPaths = [];
+        const liftedRimLightPaths = [];
+        const liftedRimSubtlePaths = [];
+
+        let runStart = -1;
+        for (let i = 0; i <= edgePts.length; i++) {
+          const isLifted = i < edgePts.length && edgePts[i].lift > 0.48 && effRough > 0.08;
+          if (isLifted && runStart === -1) {
+            runStart = i;
+          } else if (!isLifted && runStart !== -1) {
+            if (i - runStart >= 3) {
+              let segD = "";
+              let lipD = "";
+              let avgLift = 0;
+              let isBottom = false;
+              for (let k = runStart; k < i; k++) {
+                const pt = edgePts[k];
+                const fp = flangePts[k];
+                avgLift += pt.lift;
+                if (pt.side === "bottom") isBottom = true;
+                segD += (k === runStart ? "M " : " L ") + `${fmt(pt.x)} ${fmt(pt.y)}`;
+                const hx = pt.x * 0.58 + fp.x * 0.42;
+                const hy = pt.y * 0.58 + fp.y * 0.42 - 0.25 * z;
+                lipD += (k === runStart ? "M " : " L ") + `${fmt(hx)} ${fmt(hy)}`;
+              }
+              avgLift /= (i - runStart);
+
+              const dropY = (1.6 + avgLift * (isBottom ? 2.6 : 1.5)) * z * profile.shadowScale;
+              const dropX = 0.35 * z;
+              const shOpacity = (0.11 + avgLift * (isBottom ? 0.16 : 0.09)) * profile.shadowScale;
+              const shWidth = (2.1 + avgLift * 1.8) * z;
+              liftedShadowPaths.push(
+                `<path d="${segD}" transform="translate(${fmt(dropX)} ${fmt(dropY)})" fill="none" stroke="#66513F" stroke-opacity="${shOpacity.toFixed(3)}" stroke-width="${fmt(shWidth)}" stroke-linecap="round" stroke-linejoin="round"/>`
+              );
+
+              const hiOp = (0.34 + avgLift * 0.38) * (profile.isMustard ? 0.72 : 1.0);
+              const hiWidth = (1.05 + avgLift * 1.15) * z;
+              liftedRimLightPaths.push(
+                `<path d="${lipD}" fill="none" stroke="${profile.lipHighlight}" stroke-opacity="${hiOp.toFixed(3)}" stroke-width="${fmt(hiWidth)}" stroke-linecap="round" stroke-linejoin="round"/>`
+              );
+            }
+            runStart = -1;
+          }
+        }
+
+        liftedRimSubtlePaths.push(
+          `<path d="${clipPathD}" fill="none" stroke="${profile.lipHighlight}" stroke-opacity="${profile.isMustard ? "0.26" : "0.42"}" stroke-width="${fmt(1.05 * z)}" stroke-linejoin="round"/>`
+        );
+
+        const fibreShadowParts = [];
+        const fibreBodyParts = [];
+        const fibreHighlightParts = [];
+        const palette = profile.isMustard ? MUSTARD_FIBRE_PALETTE : NATURAL_FIBRE_PALETTE;
+
+        if (effRough > 0.04) {
+          let cursor = rand() * 3;
+          const totalPts = edgePts.length;
+
+          while (cursor < totalPts) {
+            const idx = Math.floor(cursor) % totalPts;
+            const pt = edgePts[idx];
+
+            const clusterRoll = rand();
+            const clusterSize =
+              clusterRoll < 0.24 ? (2 + Math.floor(rand() * 3)) :
+              clusterRoll < 0.84 ? 1 : 0;
+
+            for (let c = 0; c < clusterSize; c++) {
+              const localIdx = (idx + Math.round((rand() - 0.5) * 2) + totalPts) % totalPts;
+              const bp = edgePts[localIdx];
+
+              const sideFibreScale =
+                bp.side === "bottom" ? 1.18 :
+                bp.side === "corner" ? 0.82 : 0.98;
+
+              const lenRoll = rand();
+              let physLen;
+              if (lenRoll < 0.56) {
+                physLen = profile.fibreMin + rand() * (profile.fibreMid - profile.fibreMin);
+              } else if (lenRoll < 0.91) {
+                physLen = profile.fibreMid + rand() * (profile.fibreMax - profile.fibreMid);
+              } else {
+                physLen = profile.fibreMax + rand() * (profile.fibreLong - profile.fibreMax);
+              }
+              const len = physLen * sideFibreScale * (0.68 + bp.lift * 0.52) * Math.min(1.65, effRough) * z;
+
+              const rootInset = (0.7 + rand() * 1.4) * z;
+              const jitterT = (rand() - 0.5) * 2.4 * z;
+              const rx = bp.x - bp.nx * rootInset + bp.tx * jitterT;
+              const ry = bp.y - bp.ny * rootInset + bp.ty * jitterT;
+
+              const baseAngle = Math.atan2(bp.ny, bp.nx);
+              const splay = (rand() - 0.5) * 1.65;
+              const angle = baseAngle + splay;
+
+              const curlUpY = -(0.22 + bp.lift * 0.72) * (0.4 + rand() * 0.8) * z;
+              const tipX = rx + Math.cos(angle) * (len + rootInset * 0.55);
+              const tipY = ry + Math.sin(angle) * (len + rootInset * 0.55) + curlUpY;
+
+              const midX = (rx + tipX) * 0.5;
+              const midY = (ry + tipY) * 0.5;
+              const bow = (rand() - 0.5) * len * 0.58;
+              const cx = midX - Math.sin(angle) * bow;
+              const cy = midY + Math.cos(angle) * bow + curlUpY * 0.45;
+
+              const strokeW = (profile.wMin + Math.pow(rand(), 1.35) * (profile.wMax - profile.wMin)) * z;
+              const tone = pickWeightedTone(palette, rand);
+              const opacity = tone.opMin + rand() * (tone.opMax - tone.opMin);
+
+              const pathD = `M ${fmt(rx)} ${fmt(ry)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(tipX)} ${fmt(tipY)}`;
+
+              if (physLen > profile.fibreMin * 1.12 || bp.lift > 0.36) {
+                const shDx = (0.22 + rand() * 0.32) * z;
+                const shDy = (0.78 + bp.lift * 0.95 + rand() * 0.35) * z;
+                const shOp = (0.09 + bp.lift * 0.14) * (0.7 + (strokeW / (profile.wMax * z)) * 0.45) * profile.shadowScale;
+                const shW = strokeW * 1.22;
+                fibreShadowParts.push(
+                  `<path d="${pathD}" transform="translate(${fmt(shDx)} ${fmt(shDy)})" stroke="#66503D" stroke-opacity="${shOp.toFixed(3)}" stroke-width="${fmt(shW)}"/>`
+                );
+              }
+
+              fibreBodyParts.push(
+                `<path d="${pathD}" stroke="${tone.color}" stroke-opacity="${opacity.toFixed(3)}" stroke-width="${fmt(strokeW)}"/>`
+              );
+
+              if (!profile.isMustard && physLen > profile.fibreMid && rand() < 0.11) {
+                const tX0 = rx * 0.12 + cx * 0.48 + tipX * 0.4;
+                const tY0 = ry * 0.12 + cy * 0.48 + tipY * 0.4;
+                fibreBodyParts.push(
+                  `<path d="M ${fmt(tX0)} ${fmt(tY0)} L ${fmt(tipX)} ${fmt(tipY)}" stroke="#8C7866" stroke-opacity="${(0.2 + rand() * 0.16).toFixed(3)}" stroke-width="${fmt(strokeW * 0.78)}"/>`
+                );
+              }
+
+              if ((tone.bright || bp.lift > 0.42) && rand() < 0.62) {
+                const hiOp = (0.34 + bp.lift * 0.44) * (profile.isMustard ? 0.68 : 1.0);
+                const hiW = Math.max(0.22 * z, strokeW * 0.56);
+                fibreHighlightParts.push(
+                  `<path d="${pathD}" transform="translate(${fmt(-0.22 * z)} ${fmt(-0.34 * z)})" stroke="#FFFDF9" stroke-opacity="${hiOp.toFixed(3)}" stroke-width="${fmt(hiW)}"/>`
+                );
+              }
+            }
+
+            const densityFactor = bpDensityStep(pt.side, pt.lift, profile.spacing);
+            cursor += (0.55 + rand() * 1.45) * densityFactor;
+          }
+        }
+
+        const padUnder = Math.round(34 * z);
+        const padOver = Math.round(16 * z);
+        const sAmbientY = fmt(profile.ambientY * z);
+        const sMidY = fmt(profile.midY * z);
+        const sContactY = fmt(profile.contactY * z);
+        const fibreFilterId = z > 1.5 ? "paper-shadow-fibre-macro" : "paper-shadow-fibre";
+
+        const underSvg =
+          `<svg class="paper-edge-layer paper-edge-under" aria-hidden="true" focusable="false" ` +
+          `style="left:${-padUnder}px;top:${-padUnder}px;width:${w + padUnder * 2}px;height:${h + padUnder * 2}px;" ` +
+          `viewBox="${-padUnder} ${-padUnder} ${w + padUnder * 2} ${h + padUnder * 2}">` +
+            `<g class="paper-edge-shadows">` +
+              `<path d="${clipPathD}" transform="translate(0 ${sAmbientY})" fill="#66513F" fill-opacity="${profile.ambientAlpha.toFixed(3)}" filter="url(#paper-shadow-ambient)"/>` +
+              `<path d="${clipPathD}" transform="translate(0 ${sMidY})" fill="#66513F" fill-opacity="${profile.midAlpha.toFixed(3)}" filter="url(#paper-shadow-mid)"/>` +
+              `<path d="${clipPathD}" transform="translate(0 ${sContactY})" fill="#66513F" fill-opacity="${profile.contactAlpha.toFixed(3)}" filter="url(#paper-shadow-contact)"/>` +
+              `<g filter="url(#paper-shadow-lift)">${liftedShadowPaths.join("")}</g>` +
+            `</g>` +
+            `<g class="paper-fibre-shadows" fill="none" stroke-linecap="round" filter="url(#${fibreFilterId})">${fibreShadowParts.join("")}</g>` +
+            `<path d="${flangePathD}" fill="${profile.flangeColor}" fill-opacity="${profile.flangeOpacity.toFixed(2)}" filter="url(#paper-lip-soft)"/>` +
+          `</svg>`;
+
+        const overSvg =
+          `<svg class="paper-edge-layer paper-edge-over" aria-hidden="true" focusable="false" ` +
+          `style="left:${-padOver}px;top:${-padOver}px;width:${w + padOver * 2}px;height:${h + padOver * 2}px;" ` +
+          `viewBox="${-padOver} ${-padOver} ${w + padOver * 2} ${h + padOver * 2}">` +
+            `<g filter="url(#paper-lip-soft)">${liftedRimSubtlePaths.join("")}${liftedRimLightPaths.join("")}</g>` +
+            `<g class="paper-edge-fibres-group" fill="none" stroke-linecap="round">` +
+              `${fibreBodyParts.join("")}` +
+              `${fibreHighlightParts.join("")}` +
+            `</g>` +
+          `</svg>`;
+
+        return { clipPathD, underSvg, overSvg };
+      }
+
+      function getVariantEdgeProfile(el) {
+        const isMustard = el.classList.contains("paper-tint-mustard");
+        const baseLightFlange = isMustard ? "#F5D98E" : shiftHexRgb(currentSheetHex, 2, 1, 0);
+
+        if (el.classList.contains("paper-label")) {
+          return {
+            radius: 7,
+            step: 3.4,
+            macroAmp: 0.72,
+            microAmp: 0.56,
+            flangeMax: 1.25,
+            fibreMin: 1.0,
+            fibreMid: 2.1,
+            fibreMax: 3.1,
+            fibreLong: 4.1,
+            wMin: 0.25,
+            wMax: 0.62,
+            spacing: 1.85,
+            shadowScale: 0.76,
+            ambientY: 6.5,
+            ambientAlpha: 0.08,
+            midY: 3.2,
+            midAlpha: 0.13,
+            contactY: 1.2,
+            contactAlpha: 0.18,
+            isMustard,
+            flangeColor: baseLightFlange,
+            flangeOpacity: 0.94,
+            lipHighlight: isMustard ? "#FFF6DB" : "#FFFDFB"
+          };
+        }
+
+        if (el.classList.contains("paper-inset")) {
+          const insetFlange = el.classList.contains("paper-inset--warm")
+            ? "#F5EDE4"
+            : shiftHexRgb(currentSheetHex, -2, -3, -4);
+          return {
+            radius: 10,
+            step: 3.8,
+            macroAmp: 0.86,
+            microAmp: 0.64,
+            flangeMax: 1.45,
+            fibreMin: 1.1,
+            fibreMid: 2.3,
+            fibreMax: 3.5,
+            fibreLong: 4.6,
+            wMin: 0.26,
+            wMax: 0.66,
+            spacing: 1.9,
+            shadowScale: 0.68,
+            ambientY: 6.0,
+            ambientAlpha: 0.07,
+            midY: 3.0,
+            midAlpha: 0.11,
+            contactY: 1.1,
+            contactAlpha: 0.16,
+            isMustard,
+            flangeColor: insetFlange,
+            flangeOpacity: 0.92,
+            lipHighlight: "#FFFDFB"
+          };
+        }
+
+        return {
+          radius: 12.5,
+          step: 4.0,
+          macroAmp: 1.28,
+          microAmp: 0.92,
+          flangeMax: 2.05,
+          fibreMin: 1.4,
+          fibreMid: 3.1,
+          fibreMax: 5.0,
+          fibreLong: 6.8,
+          wMin: 0.28,
+          wMax: 0.84,
+          spacing: 1.65,
+          shadowScale: 1.0,
+          ambientY: 11.5,
+          ambientAlpha: 0.13,
+          midY: 5.2,
+          midAlpha: 0.17,
+          contactY: 1.7,
+          contactAlpha: 0.21,
+          isMustard,
+          flangeColor: baseLightFlange,
+          flangeOpacity: 0.96,
+          lipHighlight: "#FFFDFB"
+        };
+      }
+
+      const hydratedEdgeElements = new Map();
+      let nextPaperSeedIndex = 1;
+
+      function renderElementTornEdge(el) {
+        const w = Math.round(el.offsetWidth);
+        const h = Math.round(el.offsetHeight);
+        if (w < 8 || h < 8) return;
+
+        let meta = hydratedEdgeElements.get(el);
+        if (!meta) {
+          meta = { seed: 41209 + nextPaperSeedIndex * 7919 };
+          nextPaperSeedIndex++;
+          hydratedEdgeElements.set(el, meta);
+        }
+
+        const profile = getVariantEdgeProfile(el);
+        const { clipPathD, underSvg, overSvg } = synthesizeTornEdgeSvgMarkup(
+          w,
+          h,
+          profile,
+          meta.seed,
+          currentEdgeRoughness,
+          1
+        );
+
+        el.querySelectorAll(":scope > .paper-edge-layer").forEach((node) => node.remove());
+        el.insertAdjacentHTML("afterbegin", underSvg);
+        el.insertAdjacentHTML("beforeend", overSvg);
+        el.style.setProperty("--_torn-clip", `path("${clipPathD}")`);
+        el.classList.add("paper-torn-hydrated");
+      }
+
+      function renderMacroTornEdge() {
+        const stage = document.getElementById("macroSheetStage");
+        if (!stage) return;
+        const w = Math.round(stage.offsetWidth);
+        const h = Math.round(stage.offsetHeight);
+        if (w < 16 || h < 16) return;
+
+        const baseFlange = shiftHexRgb(currentSheetHex, 2, 1, 0);
+        const macroProfile = {
+          radius: 12.5,
+          step: 3.6,
+          macroAmp: 1.32,
+          microAmp: 0.96,
+          flangeMax: 2.1,
+          fibreMin: 1.5,
+          fibreMid: 3.2,
+          fibreMax: 5.2,
+          fibreLong: 7.0,
+          wMin: 0.28,
+          wMax: 0.86,
+          spacing: 1.45,
+          shadowScale: 1.0,
+          ambientY: 11.5,
+          ambientAlpha: 0.13,
+          midY: 5.2,
+          midAlpha: 0.17,
+          contactY: 1.7,
+          contactAlpha: 0.21,
+          isMustard: false,
+          flangeColor: baseFlange,
+          flangeOpacity: 0.97,
+          lipHighlight: "#FFFDFB"
+        };
+
+        const { clipPathD, underSvg, overSvg } = synthesizeTornEdgeSvgMarkup(
+          w,
+          h,
+          macroProfile,
+          88217,
+          currentEdgeRoughness,
+          currentMacroZoom
+        );
+
+        stage.querySelectorAll(":scope > .paper-edge-layer").forEach((node) => node.remove());
+        stage.insertAdjacentHTML("afterbegin", underSvg);
+        stage.insertAdjacentHTML("beforeend", overSvg);
+        stage.style.setProperty("--_macro-clip", `path("${clipPathD}")`);
+      }
+
+      let edgeRefreshRaf = null;
+      function refreshAllTornEdges() {
+        if (edgeRefreshRaf) cancelAnimationFrame(edgeRefreshRaf);
+        edgeRefreshRaf = requestAnimationFrame(() => {
+          document.querySelectorAll(".paper-sheet, .paper-inset, .paper-label").forEach((el) => {
+            renderElementTornEdge(el);
+          });
+          renderMacroTornEdge();
+        });
+      }
+
+      function initResponsiveTornEdges() {
+        const targets = Array.from(document.querySelectorAll(".paper-sheet, .paper-inset, .paper-label"));
+        targets.forEach((el) => renderElementTornEdge(el));
+        renderMacroTornEdge();
+
+        if (typeof ResizeObserver !== "undefined") {
+          const ro = new ResizeObserver((entries) => {
+            for (let i = 0; i < entries.length; i++) {
+              const target = entries[i].target;
+              if (target.id === "macroSheetStage") {
+                renderMacroTornEdge();
+              } else {
+                renderElementTornEdge(target);
+              }
+            }
+          });
+          targets.forEach((el) => ro.observe(el));
+          const macroStage = document.getElementById("macroSheetStage");
+          if (macroStage) ro.observe(macroStage);
+        } else {
+          window.addEventListener("resize", refreshAllTornEdges);
+        }
+      }
+
+      function applyEdgeRoughness(multiplier) {
+        currentEdgeRoughness = multiplier;
+        rootStyle.setProperty("--paper-edge-roughness", multiplier.toFixed(2));
+        for (let i = 0; i < edgeScaleMap.length; i++) {
+          const item = edgeScaleMap[i];
+          const val = (item.base * multiplier).toFixed(2);
+          for (let j = 0; j < item.ids.length; j++) {
+            const el = document.getElementById(item.ids[j]);
+            if (el) el.setAttribute("scale", val);
+          }
+        }
+        refreshAllTornEdges();
+      }
+
+      /* ----------------------------------------------------------------------
+         7. DEVELOPMENT TEST LAB CONTROLS & PRODUCTION EXPORT
+         ---------------------------------------------------------------------- */
+      function showToast(msg) {
+        const toast = document.getElementById("labToast");
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.remove("hidden");
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.add("hidden"), 2600);
+      }
+
+      function copyTextSafe(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand("copy");
+        } catch (err) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function wireTestLabControls() {
+        const btnToggleDev = document.getElementById("btnToggleDev");
+        const devDrawer = document.getElementById("devDrawer");
+        const ctrlFibre = document.getElementById("ctrlFibre");
+        const ctrlGrain = document.getElementById("ctrlGrain");
+        const ctrlShadow = document.getElementById("ctrlShadow");
+        const ctrlEdge = document.getElementById("ctrlEdge");
+        const ctrlColor = document.getElementById("ctrlColor");
+
+        const valFibre = document.getElementById("valFibre");
+        const valGrain = document.getElementById("valGrain");
+        const valShadow = document.getElementById("valShadow");
+        const valEdge = document.getElementById("valEdge");
+        const valColor = document.getElementById("valColor");
+
+        const btnReset = document.getElementById("btnResetMaterial");
+        const btnCopy = document.getElementById("btnCopyProduction");
+
+        btnToggleDev.addEventListener("click", () => {
+          const opening = devDrawer.classList.contains("hidden");
+          devDrawer.classList.toggle("hidden", !opening);
+          btnToggleDev.setAttribute("aria-expanded", String(opening));
+        });
+
+        ctrlFibre.addEventListener("input", () => {
+          const v = parseFloat(ctrlFibre.value);
+          rootStyle.setProperty("--paper-fibre-opacity", v.toFixed(2));
+          valFibre.textContent = Math.round(v * 100) + "%";
+        });
+
+        let grainTimer = null;
+        ctrlGrain.addEventListener("input", () => {
+          const v = parseFloat(ctrlGrain.value);
+          valGrain.textContent = Math.round(v * 100) + "%";
+          clearTimeout(grainTimer);
+          grainTimer = setTimeout(() => applyGrainChannels(v), 50);
+        });
+
+        ctrlShadow.addEventListener("input", () => {
+          const v = parseFloat(ctrlShadow.value);
+          rootStyle.setProperty("--paper-shadow-intensity", v.toFixed(2));
+          valShadow.textContent = Math.round(v * 100) + "%";
+        });
+
+        ctrlEdge.addEventListener("input", () => {
+          const v = parseFloat(ctrlEdge.value);
+          valEdge.textContent = Math.round(v * 100) + "%";
+          applyEdgeRoughness(v);
+        });
+
+        ctrlColor.addEventListener("input", () => {
+          const hex = ctrlColor.value;
+          valColor.textContent = hex.toUpperCase();
+          applyPaperColorFamily(hex);
+        });
+
+        btnReset.addEventListener("click", () => {
+          ctrlFibre.value = "1";
+          ctrlGrain.value = "1";
+          ctrlShadow.value = "1";
+          ctrlEdge.value = "1";
+          ctrlColor.value = "#f9f4ee";
+
+          valFibre.textContent = "100%";
+          valGrain.textContent = "100%";
+          valShadow.textContent = "100%";
+          valEdge.textContent = "100%";
+          valColor.textContent = "#F9F4EE";
+
+          rootStyle.setProperty("--paper-fibre-opacity", "1");
+          rootStyle.setProperty("--paper-shadow-intensity", "1");
+          applyGrainChannels(1);
+          applyPaperColorFamily("#f9f4ee");
+          applyEdgeRoughness(1);
+          showToast("Material tokens reset to reference defaults");
+        });
+
+        btnCopy.addEventListener("click", () => {
+          const styleEl = document.getElementById("waveform-paper-material-css");
+          const svgEl = document.getElementById("waveform-paper-svg-defs");
+          const exportBundle =
+            `/* Waveform Cotton-Rag Paper Material CSS */\n<style>\n${styleEl.textContent.trim()}\n</style>\n\n` +
+            `<!-- Waveform Inline SVG Filter Definitions -->\n${svgEl.outerHTML}`;
+          const ok = copyTextSafe(exportBundle);
+          showToast(ok ? "Copied production CSS + SVG to clipboard" : "Copy unavailable in this frame");
+        });
+
+        // Width scale-invariance toggle
+        const raisedSheet = document.getElementById("raisedSheetSpecimen");
+        const widthBtns = document.querySelectorAll(".sheet-width-btn");
+        widthBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const w = btn.getAttribute("data-sheet-width");
+            raisedSheet.style.maxWidth = w;
+            widthBtns.forEach((b) => {
+              const active = b === btn;
+              b.classList.toggle("bg-[#211F1D]", active);
+              b.classList.toggle("text-[#F5EDE6]", active);
+              b.classList.toggle("text-[#5E544C]", !active);
+            });
+          });
+        });
+
+        // Optical Loupe isolation modes
+        const macroViewport = document.getElementById("macroViewport");
+        const macroModeBtns = document.querySelectorAll(".macro-mode-btn");
+        macroModeBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mode = btn.getAttribute("data-macro-mode");
+            macroViewport.setAttribute("data-mode", mode);
+            macroModeBtns.forEach((b) => {
+              const active = b === btn;
+              b.classList.toggle("bg-[#211F1D]", active);
+              b.classList.toggle("text-[#F5EDE6]", active);
+              b.classList.toggle("text-[#5E544C]", !active);
+            });
+          });
+        });
+
+        // Optical Loupe magnification
+        const macroZoomBtns = document.querySelectorAll(".macro-zoom-btn");
+        const macroZoomReadout = document.getElementById("macroZoomReadout");
+        macroZoomBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const zoom = btn.getAttribute("data-macro-zoom");
+            currentMacroZoom = parseFloat(zoom) || 3.2;
+            macroViewport.style.setProperty("--macro-zoom", zoom);
+            macroZoomReadout.textContent = zoom + "×";
+            macroZoomBtns.forEach((b) => {
+              const active = b === btn;
+              b.classList.toggle("bg-[#211F1D]", active);
+              b.classList.toggle("text-[#F5EDE6]", active);
+              b.classList.toggle("text-[#5E544C]", !active);
+            });
+            renderMacroTornEdge();
+          });
+        });
+      }
+
+      function bootstrap() {
+        try {
+          initMaterialTextures();
+          initResponsiveTornEdges();
+          wireTestLabControls();
+        } catch (err) {
+          console.error("Waveform Paper Material initialization error:", err);
+        }
+      }
+
+      if (document.readyState === "loading") {
+        window.addEventListener("DOMContentLoaded", bootstrap);
+      } else {
+        bootstrap();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -60,22 +60,23 @@
   }
 
   // Honest monochrome thumbnail previews matching actual video output
-  function drawLinesThumb(cx, size) {
+  function drawLinesThumb(cx, w, h) {
     cx.fillStyle = '#000000';
-    cx.fillRect(0, 0, size, size);
+    cx.fillRect(0, 0, w, h);
 
-    var count = 15;
-    var gap = size * 0.025;
-    var totalW = size * 0.76;
+    var size = Math.min(w, h);
+    var count = 17;
+    var gap = w * 0.022;
+    var totalW = w * 0.72;
     var barW = (totalW - gap * (count - 1)) / count;
-    var startX = (size - totalW) / 2;
-    var midY = size / 2;
+    var startX = (w - totalW) / 2;
+    var midY = h / 2;
 
     cx.fillStyle = '#ffffff';
     for (var i = 0; i < count; i++) {
       var dist = Math.abs(i - (count - 1) / 2) / ((count - 1) / 2);
-      var wave = 0.16 + 0.48 * Math.cos(dist * Math.PI * 0.85) * (0.7 + 0.3 * Math.cos(i * 1.4));
-      var barH = Math.max(size * 0.04, size * 0.62 * wave);
+      var wave = 0.08 + 0.62 * Math.pow(Math.cos(dist * Math.PI * 0.5), 1.35) * (0.65 + 0.35 * Math.cos(i * 1.45));
+      var barH = Math.max(barW * 1.15, size * 0.68 * wave);
       var r = Math.min(barW / 2, barH / 2);
       cx.beginPath();
       if (cx.roundRect) {
@@ -87,14 +88,16 @@
     }
   }
 
-  function drawOrbThumb(cx, size) {
+  function drawOrbThumb(cx, w, h) {
     cx.fillStyle = '#000000';
-    cx.fillRect(0, 0, size, size);
+    cx.fillRect(0, 0, w, h);
 
-    var count = 260;
+    var size = Math.min(w, h);
+    var count = 240;
     var golden = Math.PI * (3 - Math.sqrt(5));
-    var radius = size * 0.33;
-    var center = size / 2;
+    var radius = size * 0.37;
+    var centerX = w / 2;
+    var centerY = h / 2;
     var tilt = 0.35;
     var cosT = Math.cos(tilt);
     var sinT = Math.sin(tilt);
@@ -117,30 +120,31 @@
     for (var j = 0; j < pts.length; j++) {
       var pt = pts[j];
       var depth = (pt.z + radius) / (2 * radius);
-      var dotR = Math.max(0.6, (0.008 + depth * 0.013) * size);
+      var dotR = Math.max(0.65, (0.009 + depth * 0.015) * size);
       var alpha = 0.22 + 0.78 * depth;
       cx.fillStyle = 'rgba(255,255,255,' + alpha.toFixed(3) + ')';
       cx.beginPath();
-      cx.arc(center + pt.x, center + pt.y, dotR, 0, Math.PI * 2);
+      cx.arc(centerX + pt.x, centerY + pt.y, dotR, 0, Math.PI * 2);
       cx.fill();
     }
   }
 
-  function drawFlowerThumb(cx, size) {
+  function drawFlowerThumb(cx, w, h) {
     cx.fillStyle = '#000000';
-    cx.fillRect(0, 0, size, size);
+    cx.fillRect(0, 0, w, h);
 
+    var size = Math.min(w, h);
     var img = loadedFlowerImages['rose'];
     if (img && window.WaveformHalftone) {
-      var box = size * 0.76;
-      var d = Math.max(2, Math.round(size * 0.035));
+      var box = size * 0.84;
+      var d = Math.max(2, Math.round(size * 0.038));
       var cacheKey = 'thumb_rose_' + Math.round(box) + '_' + d;
       if (!builtHalftones[cacheKey]) {
         builtHalftones[cacheKey] = window.WaveformHalftone.build(img, box, d);
       }
       var built = builtHalftones[cacheKey];
       if (built) {
-        window.WaveformHalftone.draw(cx, built, size / 2, size / 2, 1.8, 0, 0, 0);
+        window.WaveformHalftone.draw(cx, built, w / 2, h / 2, 1.8, 0, 0, 0);
       }
     }
   }
@@ -152,22 +156,24 @@
       if (!item.canvas || !item.cx) return;
       var parent = item.canvas.parentElement;
       var rect = parent ? parent.getBoundingClientRect() : item.canvas.getBoundingClientRect();
-      var size = Math.max(64, Math.round(rect.width || 96));
-      var px = Math.round(size * dpr);
+      var w = Math.max(80, Math.round(rect.width || 160));
+      var h = Math.max(60, Math.round(rect.height || 120));
+      var pxW = Math.round(w * dpr);
+      var pxH = Math.round(h * dpr);
 
-      if (item.canvas.width !== px || item.canvas.height !== px) {
-        item.canvas.width = px;
-        item.canvas.height = px;
+      if (item.canvas.width !== pxW || item.canvas.height !== pxH) {
+        item.canvas.width = pxW;
+        item.canvas.height = pxH;
       }
 
       item.cx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       if (item.style === 'lines') {
-        drawLinesThumb(item.cx, size);
+        drawLinesThumb(item.cx, w, h);
       } else if (item.style === 'orb') {
-        drawOrbThumb(item.cx, size);
+        drawOrbThumb(item.cx, w, h);
       } else if (item.style === 'flower') {
-        drawFlowerThumb(item.cx, size);
+        drawFlowerThumb(item.cx, w, h);
       }
     });
   }
