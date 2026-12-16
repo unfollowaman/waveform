@@ -281,7 +281,7 @@ function initFlowerGrid() {
 
   FLOWERS.forEach((flower, idx) => {
     const card = document.createElement("div");
-    card.classList.add("flower-preview-card");
+    card.classList.add("flower-preview-card", "paper-inset");
     card.dataset.index = idx;
     card.setAttribute("role", "button");
     card.setAttribute("tabindex", "0");
@@ -302,6 +302,10 @@ function initFlowerGrid() {
     card.appendChild(canvas);
     card.appendChild(label);
     flowerGrid.appendChild(card);
+
+    if (window.WaveformPaper && typeof window.WaveformPaper.observe === "function") {
+      window.WaveformPaper.observe(card);
+    }
 
     flowerCards.push(card);
     flowerCanvases.push(canvas);
