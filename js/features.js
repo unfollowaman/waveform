@@ -8,14 +8,15 @@
 
   var FLOWER_KEYS = ['rose', 'hibiscus', 'blue-cosmos', 'sunflower', 'white-daisy'];
   var FLOWER_PATHS = {
-    'rose': 'assets/flowers/rose.webp',
-    'hibiscus': 'assets/flowers/Hibiscus.webp',
-    'blue-cosmos': 'assets/flowers/blue-cosmos.webp',
-    'sunflower': 'assets/flowers/sunflower.webp',
-    'white-daisy': 'assets/flowers/white daisy.webp'
+    'rose': 'assets/flowers/thumb/rose.webp',
+    'hibiscus': 'assets/flowers/thumb/hibiscus.webp',
+    'blue-cosmos': 'assets/flowers/thumb/blue-cosmos.webp',
+    'sunflower': 'assets/flowers/thumb/sunflower.webp',
+    'white-daisy': 'assets/flowers/thumb/white-daisy.webp'
   };
 
   var loadedFlowerImages = {};
+  var requestedFlowerImages = {};
   var builtHalftones = {};
   var activeStyle = 'lines';
   var activeFlowerIdx = 0;
@@ -34,9 +35,9 @@
   var orbBtn = document.querySelector('.style-card[data-style="orb"]');
 
   var styleCardItems = [
-    { btn: linesBtn, style: 'lines', canvas: linesBtn ? linesBtn.querySelector('canvas') : null, cx: null },
-    { btn: flowerBtn, style: 'flower', canvas: flowerBtn ? flowerBtn.querySelector('canvas') : null, cx: null },
-    { btn: orbBtn, style: 'orb', canvas: orbBtn ? orbBtn.querySelector('canvas') : null, cx: null }
+    { btn: linesBtn, style: 'lines', radio: linesBtn ? linesBtn.querySelector('input[type="radio"]') : null, canvas: linesBtn ? linesBtn.querySelector('canvas') : null, cx: null },
+    { btn: flowerBtn, style: 'flower', radio: flowerBtn ? flowerBtn.querySelector('input[type="radio"]') : null, canvas: flowerBtn ? flowerBtn.querySelector('canvas') : null, cx: null },
+    { btn: orbBtn, style: 'orb', radio: orbBtn ? orbBtn.querySelector('input[type="radio"]') : null, canvas: orbBtn ? orbBtn.querySelector('canvas') : null, cx: null }
   ];
 
   styleCardItems.forEach(function (item) {
@@ -54,6 +55,31 @@
   var flowerStageCanvas = document.getElementById('flowerStageCanvas');
   var flowerStageCtx = flowerStageCanvas ? flowerStageCanvas.getContext('2d') : null;
   var orbPreview = document.getElementById('orb-preview');
+
+  var useMinAssets = !!document.querySelector('script[src*=".min.js"]');
+  var loadedModules = {};
+  function ensureLazyScript(key, devSrc, minSrc, cb) {
+    if (loadedModules[key] === 'loaded') {
+      if (cb) cb();
+      return;
+    }
+    if (loadedModules[key]) {
+      if (cb) loadedModules[key].push(cb);
+      return;
+    }
+    loadedModules[key] = cb ? [cb] : [];
+    var s = document.createElement('script');
+    s.src = useMinAssets ? minSrc : devSrc;
+    s.defer = true;
+    s.onload = function () {
+      var queue = loadedModules[key];
+      loadedModules[key] = 'loaded';
+      if (Array.isArray(queue)) {
+        queue.forEach(function (fn) { fn(); });
+      }
+    };
+    document.body.appendChild(s);
+  }
 
   function cardLevel(t) {
     return Math.min(1, Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 0.9 + 1)) * 0.7 + 0.18 + 0.06 * Math.sin(t * 9));
@@ -149,31 +175,36 @@
     }
   }
 
-  function renderStyleThumbnails() {
+  function renderStyleThumbnails(onlyStyle) {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
 
+    // Phase 1: Batch-read all target dimensions before mutating any canvas attributes (zero forced reflow)
+    var measurements = [];
     styleCardItems.forEach(function (item) {
       if (!item.canvas || !item.cx) return;
+      if (onlyStyle && item.style !== onlyStyle) return;
       var parent = item.canvas.parentElement;
       var rect = parent ? parent.getBoundingClientRect() : item.canvas.getBoundingClientRect();
       var w = Math.max(80, Math.round(rect.width || 160));
       var h = Math.max(60, Math.round(rect.height || 120));
-      var pxW = Math.round(w * dpr);
-      var pxH = Math.round(h * dpr);
+      measurements.push({ item: item, w: w, h: h, pxW: Math.round(w * dpr), pxH: Math.round(h * dpr) });
+    });
 
-      if (item.canvas.width !== pxW || item.canvas.height !== pxH) {
-        item.canvas.width = pxW;
-        item.canvas.height = pxH;
+    // Phase 2: Resize & draw
+    measurements.forEach(function (m) {
+      var item = m.item;
+      if (item.canvas.width !== m.pxW || item.canvas.height !== m.pxH) {
+        item.canvas.width = m.pxW;
+        item.canvas.height = m.pxH;
       }
-
       item.cx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       if (item.style === 'lines') {
-        drawLinesThumb(item.cx, w, h);
+        drawLinesThumb(item.cx, m.w, m.h);
       } else if (item.style === 'orb') {
-        drawOrbThumb(item.cx, w, h);
+        drawOrbThumb(item.cx, m.w, m.h);
       } else if (item.style === 'flower') {
-        drawFlowerThumb(item.cx, w, h);
+        drawFlowerThumb(item.cx, m.w, m.h);
       }
     });
   }
@@ -233,20 +264,24 @@
     flowerStageAnimId = requestAnimationFrame(tick);
   }
 
-  function loadFlowerImages() {
-    FLOWER_KEYS.forEach(function (key) {
-      var img = new Image();
-      img.src = FLOWER_PATHS[key];
-      img.onload = function () {
-        loadedFlowerImages[key] = img;
-        if (key === 'rose') {
-          renderStyleThumbnails();
-        }
-        if (activeStyle === 'flower' && FLOWER_KEYS[activeFlowerIdx] === key) {
-          startFlowerStageLoop();
-        }
-      };
-    });
+  function loadFlowerImage(key) {
+    if (requestedFlowerImages[key]) return;
+    requestedFlowerImages[key] = true;
+    var img = new Image();
+    img.src = FLOWER_PATHS[key];
+    img.onload = function () {
+      loadedFlowerImages[key] = img;
+      if (key === 'rose') {
+        renderStyleThumbnails('flower');
+      }
+      if (activeStyle === 'flower' && FLOWER_KEYS[activeFlowerIdx] === key) {
+        startFlowerStageLoop();
+      }
+    };
+  }
+
+  function loadAllFlowerImages() {
+    FLOWER_KEYS.forEach(loadFlowerImage);
   }
 
   function checkFileState() {
@@ -263,9 +298,11 @@
     activeStyle = style;
     var isFlower = (style === 'flower');
 
-    if (linesBtn) linesBtn.setAttribute('aria-pressed', style === 'lines' ? 'true' : 'false');
-    if (flowerBtn) flowerBtn.setAttribute('aria-pressed', style === 'flower' ? 'true' : 'false');
-    if (orbBtn) orbBtn.setAttribute('aria-pressed', style === 'orb' ? 'true' : 'false');
+    styleCardItems.forEach(function (item) {
+      if (item.radio) {
+        item.radio.checked = (item.style === style);
+      }
+    });
 
     if (renderBtn) renderBtn.hidden = (style !== 'lines');
     if (renderFlowerBtn) renderFlowerBtn.hidden = (style !== 'flower');
@@ -280,9 +317,27 @@
     if (orbPreview) orbPreview.classList.toggle('is-inactive', style !== 'orb');
 
     if (isFlower) {
+      loadAllFlowerImages();
+      if (typeof window.initWaveformFlowerGrid === 'function') {
+        window.initWaveformFlowerGrid();
+      } else {
+        ensureLazyScript('flower', 'flower.js', 'flower.min.js', function () {
+          if (typeof window.initWaveformFlowerGrid === 'function') {
+            window.initWaveformFlowerGrid();
+          }
+          window.dispatchEvent(new CustomEvent('stylechange', { detail: { style: 'flower' } }));
+        });
+      }
       startFlowerStageLoop();
     } else {
       stopFlowerStageLoop();
+    }
+
+    if (style === 'orb' && typeof window.drawOrbFrame !== 'function') {
+      ensureLazyScript('orb-export', 'js/orb-export.js', 'js/orb-export.min.js');
+      ensureLazyScript('orb', 'js/orb.js', 'js/orb.min.js', function () {
+        window.dispatchEvent(new CustomEvent('stylechange', { detail: { style: 'orb' } }));
+      });
     }
 
     window.dispatchEvent(new CustomEvent('stylechange', { detail: { style: style } }));
@@ -315,11 +370,21 @@
     });
   }
 
-  [linesBtn, flowerBtn, orbBtn].forEach(function (card) {
+  styleCardItems.forEach(function (item) {
+    var card = item.btn;
     if (!card) return;
-    var style = card.dataset.style;
+    var style = item.style;
+    if (item.radio) {
+      item.radio.addEventListener('change', function () {
+        if (item.radio.checked && activeStyle !== style) {
+          selectStyle(style);
+        }
+      });
+    }
     card.addEventListener('click', function () {
-      selectStyle(style);
+      if (activeStyle !== style) {
+        selectStyle(style);
+      }
     });
     card.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -327,6 +392,21 @@
         selectStyle(style);
       }
     });
+    if (style === 'flower') {
+      card.addEventListener('pointerenter', function () {
+        loadAllFlowerImages();
+        if (typeof window.initWaveformFlowerGrid !== 'function') {
+          ensureLazyScript('flower', 'flower.js', 'flower.min.js');
+        }
+      }, { once: true });
+    } else if (style === 'orb') {
+      card.addEventListener('pointerenter', function () {
+        if (typeof window.drawOrbFrame !== 'function') {
+          ensureLazyScript('orb-export', 'js/orb-export.js', 'js/orb-export.min.js');
+          ensureLazyScript('orb', 'js/orb.js', 'js/orb.min.js');
+        }
+      }, { once: true });
+    }
   });
 
   if (fileInput) {
@@ -334,7 +414,7 @@
   }
   window.addEventListener('audioloaded', checkFileState);
 
-  window.addEventListener('resize', renderStyleThumbnails);
+  window.addEventListener('resize', function () { renderStyleThumbnails(); });
   document.addEventListener('visibilitychange', function () {
     isPageHidden = document.hidden;
     if (isPageHidden) {
@@ -362,8 +442,26 @@
     }
   }
 
+  function bindHeroMicMaskSync() {
+    var img = document.querySelector('.hero-mic-img');
+    var wrap = document.querySelector('.hero-mic-wrap');
+    if (!img || !wrap) return;
+    var applyMask = function () {
+      var src = img.currentSrc || img.src;
+      if (src) {
+        wrap.style.setProperty('--hero-mic-mask', 'url("' + src + '")');
+      }
+    };
+    if (img.complete && img.naturalWidth > 0) {
+      applyMask();
+    } else {
+      img.addEventListener('load', applyMask, { once: true });
+    }
+  }
+
   function initFeatures() {
-    loadFlowerImages();
+    bindHeroMicMaskSync();
+    loadFlowerImage('rose');
     checkFileState();
     checkExportSupport();
     selectStyle('lines');

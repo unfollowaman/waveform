@@ -1,21 +1,23 @@
 // Configuration
 const FLOWERS = [
-  { name: 'Rose', path: 'assets/flowers/rose.webp' },
-  { name: 'Hibiscus', path: 'assets/flowers/Hibiscus.webp' },
-  { name: 'Blue Cosmos', path: 'assets/flowers/blue-cosmos.webp' },
-  { name: 'Sunflower', path: 'assets/flowers/sunflower.webp' },
-  { name: 'White Daisy', path: 'assets/flowers/white daisy.webp' }
+  { name: 'Rose', path: 'assets/flowers/rose.webp', thumbPath: 'assets/flowers/thumb/rose.webp' },
+  { name: 'Hibiscus', path: 'assets/flowers/Hibiscus.webp', thumbPath: 'assets/flowers/thumb/hibiscus.webp' },
+  { name: 'Blue Cosmos', path: 'assets/flowers/blue-cosmos.webp', thumbPath: 'assets/flowers/thumb/blue-cosmos.webp' },
+  { name: 'Sunflower', path: 'assets/flowers/sunflower.webp', thumbPath: 'assets/flowers/thumb/sunflower.webp' },
+  { name: 'White Daisy', path: 'assets/flowers/white daisy.webp', thumbPath: 'assets/flowers/thumb/white-daisy.webp' }
 ];
 
 let selectedFlowerIndex = 0;
 let previewAnimationIds = [];
 let flowerBaseImages = [];
+let flowerFullResImages = [];
 let flowerCanvases = [];
 let flowerRenderers = [];
 let flowerCards = [];
 let cardVisibility = [];
 let flowerCardObserver = null;
 let flowerMuxerPromise = null;
+let flowerGridInitialized = false;
 
 // Immutable frozen zero metric object reused for silent frames to avoid heap allocation churn
 const ZERO_METRIC = Object.freeze({ amplitude: 0, frequency: 0 });
@@ -257,6 +259,8 @@ function createWebGLRenderer(canvas) {
 }
 
 function initFlowerGrid() {
+  if (flowerGridInitialized || !flowerGrid) return;
+  flowerGridInitialized = true;
   cardVisibility = new Array(FLOWERS.length).fill(false);
 
   if ("IntersectionObserver" in window) {
@@ -278,6 +282,8 @@ function initFlowerGrid() {
       threshold: 0
     });
   }
+
+  const fragment = document.createDocumentFragment();
 
   FLOWERS.forEach((flower, idx) => {
     const card = document.createElement("div");
@@ -301,14 +307,23 @@ function initFlowerGrid() {
 
     card.appendChild(canvas);
     card.appendChild(label);
-    flowerGrid.appendChild(card);
-
-    if (window.WaveformPaper && typeof window.WaveformPaper.observe === "function") {
-      window.WaveformPaper.observe(card);
-    }
+    fragment.appendChild(card);
 
     flowerCards.push(card);
     flowerCanvases.push(canvas);
+  });
+
+  flowerGrid.appendChild(fragment);
+
+  if (window.WaveformPaper && typeof window.WaveformPaper.observeMany === "function") {
+    window.WaveformPaper.observeMany(flowerCards);
+  } else if (window.WaveformPaper && typeof window.WaveformPaper.observe === "function") {
+    flowerCards.forEach((card) => window.WaveformPaper.observe(card));
+  }
+
+  FLOWERS.forEach((flower, idx) => {
+    const card = flowerCards[idx];
+    const canvas = flowerCanvases[idx];
 
     const renderer = createWebGLRenderer(canvas);
     flowerRenderers.push(renderer);
@@ -374,15 +389,16 @@ function initFlowerGrid() {
       flowerBaseImages[idx] = img;
       if (renderer) {
         renderer.setTexture(img);
+        renderer.render(0.4, 0, 0);
       }
       if (cardVisibility[idx]) {
         startPreviewLoop(idx);
       }
     };
     img.onerror = () => {
-      logError(`Failed to load flower image: ${flower.path}`);
+      logError(`Failed to load flower image: ${flower.thumbPath || flower.path}`);
     };
-    img.src = flower.path;
+    img.src = flower.thumbPath || flower.path;
   });
 }
 
@@ -621,7 +637,18 @@ async function renderAndExportFlowerVideo() {
     exportCanvas.height = height;
 
     const exportRenderer = createWebGLRenderer(exportCanvas);
-    const baseImage = flowerBaseImages[selectedFlowerIndex];
+    let baseImage = flowerFullResImages[selectedFlowerIndex] || null;
+    if (!baseImage && FLOWERS[selectedFlowerIndex]) {
+      baseImage = await new Promise((resolve) => {
+        const hiImg = new Image();
+        hiImg.onload = () => {
+          flowerFullResImages[selectedFlowerIndex] = hiImg;
+          resolve(hiImg);
+        };
+        hiImg.onerror = () => resolve(flowerBaseImages[selectedFlowerIndex] || null);
+        hiImg.src = FLOWERS[selectedFlowerIndex].path;
+      });
+    }
     if (exportRenderer && baseImage) {
       exportRenderer.setTexture(baseImage);
     }
@@ -818,7 +845,9 @@ async function renderAndExportFlowerVideo() {
   }
 }
 
-renderFlowerBtn.addEventListener("click", renderAndExportFlowerVideo);
+if (renderFlowerBtn) {
+  renderFlowerBtn.addEventListener("click", renderAndExportFlowerVideo);
+}
 
 if (flowerDownloadVideo) {
   flowerDownloadVideo.addEventListener("click", () => {
@@ -827,4 +856,15 @@ if (flowerDownloadVideo) {
   });
 }
 
-initFlowerGrid();
+window.initWaveformFlowerGrid = initFlowerGrid;
+
+const flowerOptionsEl = document.getElementById("flower-options");
+if (flowerOptionsEl && !flowerOptionsEl.hidden) {
+  initFlowerGrid();
+}
+
+window.addEventListener("stylechange", (e) => {
+  if (e && e.detail && e.detail.style === "flower") {
+    initFlowerGrid();
+  }
+});

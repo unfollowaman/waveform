@@ -37,18 +37,18 @@
   --paper-tile-grain: 211px;
   --paper-tile-pulp: 389px;
 
-  /* --- Procedurally Hydrated Seamless Texture Channels (JS-injected Data URIs) --- */
+  /* --- Pre-baked Seamless Texture Channels (instant First Paint; dynamically overridable via JS) --- */
   /* Variant A (.paper-page): fuller cotton-rag fibre weave */
-  --paper-fibres-lg: none;
-  --paper-fibres-sm: none;
-  --paper-grain-tile: none;
-  --paper-pulp-tile: none;
+  --paper-fibres-lg: url("../assets/paper/fibres-lg.svg");
+  --paper-fibres-sm: url("../assets/paper/fibres-sm.svg");
+  --paper-grain-tile: url("../assets/paper/grain-tile.webp");
+  --paper-pulp-tile: url("../assets/paper/pulp-tile.webp");
 
   /* Variant B / C / D (.paper-sheet, .paper-inset, .paper-label): finer, smoother sheet stock */
-  --paper-sheet-fibres-lg: none;
-  --paper-sheet-fibres-sm: none;
-  --paper-sheet-grain-tile: none;
-  --paper-sheet-pulp-tile: none;
+  --paper-sheet-fibres-lg: url("../assets/paper/sheet-fibres-lg.svg");
+  --paper-sheet-fibres-sm: url("../assets/paper/sheet-fibres-sm.svg");
+  --paper-sheet-grain-tile: url("../assets/paper/sheet-grain-tile.webp");
+  --paper-sheet-pulp-tile: url("../assets/paper/sheet-pulp-tile.webp");
 }
 
 /* --------------------------------------------------------------------------
@@ -163,25 +163,15 @@
     100% 100%,
     100% 100%;
   background-repeat: repeat, repeat, no-repeat, no-repeat;
-  filter:
-    var(--_edge-filter)
-    drop-shadow(
-      0 var(--_shadow-occlude-y) var(--_shadow-occlude-blur)
-      rgba(var(--paper-shadow-rgb), calc(var(--_shadow-occlude-alpha) * var(--paper-shadow-intensity)))
-    )
-    drop-shadow(
-      0 var(--_shadow-contact-y) var(--_shadow-contact-blur)
-      rgba(var(--paper-shadow-rgb), calc(var(--_shadow-contact-alpha) * var(--paper-shadow-intensity)))
-    )
-    drop-shadow(
-      0 var(--_shadow-mid-y) var(--_shadow-mid-blur)
-      rgba(var(--paper-shadow-rgb), calc(var(--_shadow-mid-alpha) * var(--paper-shadow-intensity)))
-    )
-    drop-shadow(
-      0 var(--_shadow-ambient-y) var(--_shadow-ambient-blur)
-      rgba(var(--paper-shadow-rgb), calc(var(--_shadow-ambient-alpha) * var(--paper-shadow-intensity)))
-    );
-  will-change: filter;
+  box-shadow:
+    0 var(--_shadow-occlude-y) var(--_shadow-occlude-blur)
+    rgba(var(--paper-shadow-rgb), calc(var(--_shadow-occlude-alpha) * var(--paper-shadow-intensity))),
+    0 var(--_shadow-contact-y) var(--_shadow-contact-blur)
+    rgba(var(--paper-shadow-rgb), calc(var(--_shadow-contact-alpha) * var(--paper-shadow-intensity))),
+    0 var(--_shadow-mid-y) var(--_shadow-mid-blur)
+    rgba(var(--paper-shadow-rgb), calc(var(--_shadow-mid-alpha) * var(--paper-shadow-intensity))),
+    0 var(--_shadow-ambient-y) var(--_shadow-ambient-blur)
+    rgba(var(--paper-shadow-rgb), calc(var(--_shadow-ambient-alpha) * var(--paper-shadow-intensity)));
 }
 
 /* Layer 2 (Fine Seamless Vector Cotton Fibres)
@@ -201,7 +191,12 @@
     var(--paper-tile-fibres-sm) var(--paper-tile-fibres-sm);
   background-repeat: repeat;
   opacity: calc(var(--paper-fibre-opacity) * var(--_fibre-scale));
-  filter: var(--_clip-filter);
+}
+
+.paper-sheet.paper-torn-hydrated::before,
+.paper-inset.paper-torn-hydrated::before,
+.paper-label.paper-torn-hydrated::before {
+  box-shadow: none;
 }
 
 /* Hydrated Phase 3 Exact-Contour Torn Substrate:

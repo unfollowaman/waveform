@@ -16,6 +16,15 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/dm-sans-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --font-display: 'Instrument Serif', Georgia, serif;
   --font-ui: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
@@ -264,8 +273,8 @@ body {
   background-size: var(--paper-tile-grain, 211px) var(--paper-tile-grain, 211px), var(--paper-tile-fibres-sm, 197px) var(--paper-tile-fibres-sm, 197px);
   opacity: 0.22;
   mix-blend-mode: soft-light;
-  -webkit-mask-image: url("../assets/hero-microphone.png");
-  mask-image: url("../assets/hero-microphone.png");
+  -webkit-mask-image: var(--hero-mic-mask, none);
+  mask-image: var(--hero-mic-mask, none);
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
@@ -666,8 +675,7 @@ body {
   transform: translateY(-1px);
 }
 
-.style-card input:checked + .style-surface,
-.style-card[aria-pressed="true"] .style-surface {
+.style-card input:checked + .style-surface {
   box-shadow:
     0 0 0 2.5px #dfa83d,
     0 5px 14px rgba(173, 124, 36, 0.22);
@@ -699,8 +707,7 @@ body {
   pointer-events: none;
 }
 
-.style-card input:checked ~ .style-check,
-.style-card[aria-pressed="true"] .style-check {
+.style-card input:checked ~ .style-check {
   opacity: 1;
   transform: scale(1);
 }

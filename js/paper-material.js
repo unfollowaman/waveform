@@ -240,7 +240,13 @@
     rootStyle.setProperty("--paper-sheet-pulp-tile", buildPulpCloudDataUri(196, 8831, 0.48 * strength));
   }
 
-  function initMaterialTextures() {
+  function initMaterialTextures(force) {
+    if (!force) {
+      // Static default cotton-rag fibre, matte tooth, and pulp tiles are pre-baked
+      // into assets/paper/* and loaded via CSS variables for zero-JS First Paint.
+      return;
+    }
+
     const pageFibresLg = buildFibreTileDataUri({
       size: 293,
       seed: 1049,
@@ -730,14 +736,13 @@
     return { clipPathD, underSvg, overSvg };
   }
 
-  function getVariantEdgeProfile(el) {
-    const isMustard = el.classList.contains("paper-tint-mustard");
+  function getVariantEdgeProfileFromFlags(flags, measuredH) {
+    const isMustard = flags.isMustard;
     const baseLightFlange = isMustard ? "#F5D98E" : shiftHexRgb(currentSheetHex, 2, 1, 0);
 
-    if (el.classList.contains("paper-label")) {
-      const isPill = el.classList.contains("step-pill");
+    if (flags.isLabel) {
       return {
-        radius: isPill ? Math.max(14, Math.round((el.offsetHeight || 34) * 0.46)) : 7,
+        radius: flags.isPill ? Math.max(14, Math.round((measuredH || 34) * 0.46)) : 7,
         step: 3.4,
         macroAmp: 0.72,
         microAmp: 0.56,
@@ -763,8 +768,8 @@
       };
     }
 
-    if (el.classList.contains("paper-inset")) {
-      const insetFlange = el.classList.contains("paper-inset--warm")
+    if (flags.isInset) {
+      const insetFlange = flags.isWarm
         ? "#F5EDE4"
         : shiftHexRgb(currentSheetHex, -2, -3, -4);
       return {
@@ -825,95 +830,197 @@
   let nextPaperSeedIndex = 1;
   let paperResizeObserver = null;
 
+  function readElementFlags(el) {
+    const cl = el.classList;
+    return {
+      isMustard: cl.contains("paper-tint-mustard"),
+      isLabel: cl.contains("paper-label"),
+      isInset: cl.contains("paper-inset"),
+      isPill: cl.contains("step-pill"),
+      isWarm: cl.contains("paper-inset--warm")
+    };
+  }
+
+  // Strict Read -> Compute -> Write batching eliminates forced synchronous reflows
+  function renderElementsBatch(items, force) {
+    if (!items || !items.length) return;
+
+    // PHASE 1: READ-ONLY (measure all disconnected-free geometry upfront)
+    const pending = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const el = item && item.el ? item.el : item;
+      if (!el || !el.isConnected) continue;
+
+      let w, h;
+      if (item && item.w !== undefined && item.h !== undefined) {
+        w = Math.round(item.w);
+        h = Math.round(item.h);
+      } else {
+        w = Math.round(el.offsetWidth);
+        h = Math.round(el.offsetHeight);
+      }
+      if (w < 8 || h < 8) continue;
+
+      const flags = readElementFlags(el);
+      let meta = hydratedEdgeElements.get(el);
+      if (!meta) {
+        meta = {
+          seed: 41209 + nextPaperSeedIndex * 7919,
+          w: 0,
+          h: 0,
+          roughness: -1,
+          sheetHex: "",
+          isMustard: false
+        };
+        nextPaperSeedIndex++;
+        hydratedEdgeElements.set(el, meta);
+      }
+
+      if (
+        !force &&
+        meta.w === w &&
+        meta.h === h &&
+        meta.roughness === currentEdgeRoughness &&
+        meta.sheetHex === currentSheetHex &&
+        meta.isMustard === flags.isMustard
+      ) {
+        continue;
+      }
+
+      pending.push({ el, meta, w, h, flags });
+    }
+
+    if (!pending.length) return;
+
+    // PHASE 2: COMPUTE-ONLY (pure SVG synthesis in memory)
+    const computed = new Array(pending.length);
+    for (let i = 0; i < pending.length; i++) {
+      const { el, meta, w, h, flags } = pending[i];
+      meta.w = w;
+      meta.h = h;
+      meta.roughness = currentEdgeRoughness;
+      meta.sheetHex = currentSheetHex;
+      meta.isMustard = flags.isMustard;
+
+      const profile = getVariantEdgeProfileFromFlags(flags, h);
+      const markup = synthesizeTornEdgeSvgMarkup(
+        w,
+        h,
+        profile,
+        meta.seed,
+        currentEdgeRoughness,
+        1
+      );
+      computed[i] = { el, markup };
+    }
+
+    // PHASE 3: WRITE-ONLY (mutate DOM without any subsequent layout reads)
+    for (let i = 0; i < computed.length; i++) {
+      const { el, markup } = computed[i];
+      const existing = el.children;
+      for (let c = existing.length - 1; c >= 0; c--) {
+        if (existing[c].classList && existing[c].classList.contains("paper-edge-layer")) {
+          existing[c].remove();
+        }
+      }
+      el.insertAdjacentHTML("afterbegin", markup.underSvg);
+      el.insertAdjacentHTML("beforeend", markup.overSvg);
+      el.style.setProperty("--_torn-clip", `path("${markup.clipPathD}")`);
+      el.classList.add("paper-torn-hydrated");
+    }
+  }
+
   function renderElementTornEdge(el, force) {
     if (!el || !el.isConnected) return;
-    const w = Math.round(el.offsetWidth);
-    const h = Math.round(el.offsetHeight);
-    if (w < 8 || h < 8) return;
-
-    const isMustard = el.classList.contains("paper-tint-mustard");
-    let meta = hydratedEdgeElements.get(el);
-    if (!meta) {
-      meta = {
-        seed: 41209 + nextPaperSeedIndex * 7919,
-        w: 0,
-        h: 0,
-        roughness: -1,
-        sheetHex: "",
-        isMustard: false
-      };
-      nextPaperSeedIndex++;
-      hydratedEdgeElements.set(el, meta);
-    }
-
-    if (
-      !force &&
-      meta.w === w &&
-      meta.h === h &&
-      meta.roughness === currentEdgeRoughness &&
-      meta.sheetHex === currentSheetHex &&
-      meta.isMustard === isMustard
-    ) {
-      return;
-    }
-
-    meta.w = w;
-    meta.h = h;
-    meta.roughness = currentEdgeRoughness;
-    meta.sheetHex = currentSheetHex;
-    meta.isMustard = isMustard;
-
-    const profile = getVariantEdgeProfile(el);
-    const { clipPathD, underSvg, overSvg } = synthesizeTornEdgeSvgMarkup(
-      w,
-      h,
-      profile,
-      meta.seed,
-      currentEdgeRoughness,
-      1
-    );
-
-    el.querySelectorAll(":scope > .paper-edge-layer").forEach((node) => node.remove());
-    el.insertAdjacentHTML("afterbegin", underSvg);
-    el.insertAdjacentHTML("beforeend", overSvg);
-    el.style.setProperty("--_torn-clip", `path("${clipPathD}")`);
-    el.classList.add("paper-torn-hydrated");
+    renderElementsBatch([el], !!force);
   }
 
   let edgeRefreshRaf = null;
   function refreshAllTornEdges(force) {
     if (edgeRefreshRaf) cancelAnimationFrame(edgeRefreshRaf);
     edgeRefreshRaf = requestAnimationFrame(() => {
-      document.querySelectorAll(".paper-sheet, .paper-inset, .paper-label").forEach((el) => {
-        renderElementTornEdge(el, !!force);
-      });
+      const targets = Array.from(document.querySelectorAll(".paper-sheet, .paper-inset, .paper-label"));
+      renderElementsBatch(targets, !!force);
     });
+  }
+
+  function observeMany(elements) {
+    if (!elements || !elements.length) return;
+    renderElementsBatch(elements, false);
+    if (paperResizeObserver) {
+      for (let i = 0; i < elements.length; i++) {
+        if (elements[i]) paperResizeObserver.observe(elements[i]);
+      }
+    }
   }
 
   function observePaperElement(el) {
     if (!el) return;
-    renderElementTornEdge(el, false);
-    if (paperResizeObserver) {
-      paperResizeObserver.observe(el);
-    }
+    observeMany([el]);
   }
 
   function initResponsiveTornEdges() {
-    const targets = Array.from(document.querySelectorAll(".paper-sheet, .paper-inset, .paper-label"));
-    targets.forEach((el) => renderElementTornEdge(el, false));
+    const allTargets = Array.from(document.querySelectorAll(".paper-sheet, .paper-inset, .paper-label"));
+
+    // Prioritize above-the-fold hero sheet & audio player synchronously for frame-1 LCP fidelity,
+    // then schedule remaining workflow elements in small non-blocking frames.
+    const priorityTargets = [];
+    const deferredTargets = [];
+    for (let i = 0; i < allTargets.length; i++) {
+      const el = allTargets[i];
+      if (el.classList.contains("hero-sheet") || el.classList.contains("hero-player")) {
+        priorityTargets.push(el);
+      } else {
+        deferredTargets.push(el);
+      }
+    }
+
+    renderElementsBatch(priorityTargets, false);
 
     if (typeof ResizeObserver !== "undefined") {
       if (paperResizeObserver) {
         paperResizeObserver.disconnect();
       }
       paperResizeObserver = new ResizeObserver((entries) => {
+        const batch = [];
         for (let i = 0; i < entries.length; i++) {
-          renderElementTornEdge(entries[i].target, false);
+          const entry = entries[i];
+          const box = entry.borderBoxSize && entry.borderBoxSize[0];
+          if (box) {
+            batch.push({ el: entry.target, w: box.inlineSize, h: box.blockSize });
+          } else {
+            batch.push(entry.target);
+          }
         }
+        renderElementsBatch(batch, false);
       });
-      targets.forEach((el) => paperResizeObserver.observe(el));
     } else {
       window.addEventListener("resize", () => refreshAllTornEdges(false));
+    }
+
+    const observeTargets = (list) => {
+      if (!paperResizeObserver) return;
+      for (let i = 0; i < list.length; i++) {
+        paperResizeObserver.observe(list[i]);
+      }
+    };
+
+    observeTargets(priorityTargets);
+
+    if (deferredTargets.length) {
+      const CHUNK = 4;
+      let offset = 0;
+      const runChunk = () => {
+        const slice = deferredTargets.slice(offset, offset + CHUNK);
+        renderElementsBatch(slice, false);
+        observeTargets(slice);
+        offset += CHUNK;
+        if (offset < deferredTargets.length) {
+          requestAnimationFrame(runChunk);
+        }
+      };
+      requestAnimationFrame(runChunk);
     }
   }
 
@@ -932,7 +1039,7 @@
   }
 
   function initWaveformPaper() {
-    initMaterialTextures();
+    initMaterialTextures(false);
     initResponsiveTornEdges();
   }
 
@@ -940,9 +1047,12 @@
     init: initWaveformPaper,
     refreshAll: refreshAllTornEdges,
     refreshElement: renderElementTornEdge,
+    renderBatch: renderElementsBatch,
     observe: observePaperElement,
+    observeMany: observeMany,
     applyColorFamily: applyPaperColorFamily,
-    applyEdgeRoughness: applyEdgeRoughness
+    applyEdgeRoughness: applyEdgeRoughness,
+    applyGrainChannels: applyGrainChannels
   };
 
   if (document.readyState === "loading") {

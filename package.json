@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js",
-    "lint": "node --check server.js",
+    "build": "node scripts/build.js && node --check server.js",
+    "lint": "node scripts/build.js --check && node --check server.js && node --check script.js && node --check flower.js",
     "test": "playwright test"
   },
   "repository": {
@@ -23,11 +23,14 @@
   },
   "homepage": "https://github.com/unfollowaman/visualiser#readme",
   "dependencies": {
+    "compression": "^1.8.2",
+    "esbuild": "^0.28.2",
     "express": "^5.3.0",
     "playwright": "^1.62.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
+    "lighthouse": "^13.8.0",
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0"
   }
