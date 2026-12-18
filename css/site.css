@@ -216,6 +216,21 @@ body {
   color: var(--ink);
 }
 
+.hero-brand .brand-glyph {
+  transform-origin: center center;
+  animation: hero-flower-spin 16s linear infinite;
+  will-change: transform;
+}
+
+@keyframes hero-flower-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .hero-kicker {
   font-family: var(--font-ui);
   font-size: 11px;
