@@ -992,6 +992,26 @@ body {
   flex-shrink: 0;
 }
 
+.github-star-thanks {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: var(--radius-control);
+  border: 1px solid rgba(154, 102, 26, 0.42);
+  background: rgba(245, 230, 194, 0.48);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: default;
+}
+
 .status-line {
   margin: 0;
   text-align: center;

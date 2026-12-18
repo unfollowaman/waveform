@@ -1157,10 +1157,61 @@ if (downloadVideo) {
     });
 
     const renderStarContainer = document.getElementById("renderStarContainer");
+    const githubStarBtn = document.getElementById("githubStarBtn");
+    const githubStarThanks = document.getElementById("githubStarThanks");
+    const STAR_STORAGE_KEY = "waveform_github_starred";
     const progressTargets = [
       document.getElementById("progressContainer"),
       document.getElementById("flowerProgressContainer")
     ].filter(Boolean);
+
+    function showStarThankYou(persist) {
+      if (githubStarBtn) githubStarBtn.classList.add("hidden");
+      if (githubStarThanks) githubStarThanks.classList.remove("hidden");
+      if (persist) {
+        try {
+          localStorage.setItem(STAR_STORAGE_KEY, "1");
+        } catch (e) { /* ignore storage restrictions */ }
+      }
+    }
+
+    let hasStarred = false;
+    try {
+      hasStarred = localStorage.getItem(STAR_STORAGE_KEY) === "1";
+    } catch (e) { /* ignore storage restrictions */ }
+    if (hasStarred) {
+      showStarThankYou(false);
+    } else if (githubStarBtn && githubStarThanks) {
+      let awaitingStarReturn = false;
+      let leftPageAfterStar = false;
+
+      const handleLeave = () => {
+        if (awaitingStarReturn) leftPageAfterStar = true;
+      };
+
+      const handleReturn = () => {
+        if (awaitingStarReturn && leftPageAfterStar) {
+          awaitingStarReturn = false;
+          leftPageAfterStar = false;
+          hasStarred = true;
+          showStarThankYou(true);
+        }
+      };
+
+      githubStarBtn.addEventListener("click", () => {
+        if (hasStarred) return;
+        awaitingStarReturn = true;
+        leftPageAfterStar = false;
+      });
+
+      window.addEventListener("blur", handleLeave);
+      window.addEventListener("focus", handleReturn);
+      window.addEventListener("pageshow", handleReturn);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) handleLeave();
+        else handleReturn();
+      });
+    }
 
     function syncStarVisibility() {
       if (!renderStarContainer) return;
