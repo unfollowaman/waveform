@@ -407,32 +407,35 @@ body {
 }
 
 .hero-time {
-  flex-shrink: 0;
+  flex: 0 0 auto;
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: #3f362f;
   min-width: 38px;
 }
 
 .hero-wave-bars {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   height: 30px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 3px;
+  overflow: hidden;
   cursor: pointer;
 }
 
 .hero-wave-bar {
-  width: 2.6px;
+  flex: 1 1 0;
+  min-width: 1px;
+  max-width: 2.6px;
   min-height: 3px;
   border-radius: 99px;
   background-color: #6b5340;
   transition: background-color 120ms ease, height 160ms ease;
-  flex-shrink: 0;
 }
 
 .hero-wave-bar.is-played {
@@ -874,20 +877,39 @@ body {
     inset 0 1px 0 rgba(255, 249, 238, 0.24);
 }
 
-.btn-primary:hover:not(:disabled) {
+.btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
   filter: brightness(1.07);
 }
 
-.btn-primary:active:not(:disabled) {
+.btn-primary:active:not(:disabled):not([aria-disabled="true"]) {
   transform: translateY(1px);
 }
 
-.btn-primary:disabled {
+.btn-primary:disabled,
+.btn-primary[aria-disabled="true"] {
   background:
     radial-gradient(120% 80% at 50% 0%, rgba(255, 245, 228, 0.12) 0%, transparent 65%),
     linear-gradient(180deg, #6e5a47 0%, #5b4938 100%);
   color: rgba(251, 246, 239, 0.94);
   cursor: not-allowed;
+}
+
+.btn-primary[aria-disabled="true"]:not(:disabled) {
+  cursor: pointer;
+}
+
+@keyframes upload-wriggle {
+  0%   { transform: translateX(0) rotate(0deg); }
+  18%  { transform: translateX(-5px) rotate(-0.6deg); }
+  36%  { transform: translateX(5px) rotate(0.6deg); }
+  54%  { transform: translateX(-3.5px) rotate(-0.35deg); }
+  72%  { transform: translateX(3px) rotate(0.25deg); }
+  88%  { transform: translateX(-1.5px) rotate(-0.1deg); }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+
+.dropzone.is-wriggling {
+  animation: upload-wriggle 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 .btn-play-glyph {
@@ -1149,16 +1171,32 @@ body {
   }
 
   .hero-player {
-    gap: 9px;
+    gap: 8px;
     padding: 8px 12px 8px 9px;
   }
 
+  .hero-time {
+    font-size: 12px;
+    min-width: auto;
+  }
+
   .hero-wave-bars {
-    gap: 2px;
+    gap: 1.5px;
   }
 
   .hero-wave-bar {
-    width: 2px;
+    max-width: 2.2px;
+  }
+}
+
+@media (max-width: 370px) {
+  .hero-player {
+    gap: 7px;
+    padding: 8px 10px 8px 8px;
+  }
+
+  .hero-wave-bars {
+    gap: 1px;
   }
 }
 

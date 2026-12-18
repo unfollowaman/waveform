@@ -122,7 +122,10 @@ function mixDownToMono(audioBuffer) {
 // Helper to update button disabled state, aria-disabled attribute, and tooltip
 function setButtonDisabled(btn, isDisabled, disabledTitle = "", enabledTitle = "") {
   if (!btn) return;
-  btn.disabled = isDisabled;
+  // When no audio is loaded, keep the button clickable (aria-disabled only) so
+  // tapping it can smoothly scroll users back up to the upload section.
+  const keepClickable = isDisabled && !window.workingAudioBuffer;
+  btn.disabled = keepClickable ? false : isDisabled;
   btn.setAttribute("aria-disabled", isDisabled ? "true" : "false");
   const title = isDisabled ? disabledTitle : enabledTitle;
   if (title) {
@@ -1152,8 +1155,51 @@ if (downloadVideo) {
       document.getElementById("renderAuraBtn")
     ].filter(Boolean);
 
+    let wriggleTimer = null;
+
+    function guideToAudioUpload() {
+      const uploadSection = document.getElementById("step-audio");
+      const target = uploadSection || dropZone;
+      if (!target) return;
+
+      const rect = target.getBoundingClientRect();
+      const targetTop = Math.max(0, window.scrollY + rect.top - (window.innerHeight - rect.height) * 0.5);
+      const distance = Math.abs(window.scrollY - targetTop);
+
+      window.scrollTo({
+        top: targetTop,
+        behavior: "smooth"
+      });
+
+      const wriggleTarget = dropZone || target;
+      if (wriggleTimer) {
+        window.clearTimeout(wriggleTimer);
+        wriggleTimer = null;
+      }
+      const delayMs = distance > 40 ? Math.min(480, Math.max(220, Math.round(distance * 0.45))) : 0;
+      wriggleTimer = window.setTimeout(() => {
+        wriggleTimer = null;
+        wriggleTarget.classList.remove("is-wriggling");
+        void wriggleTarget.offsetWidth;
+        wriggleTarget.classList.add("is-wriggling");
+      }, delayMs);
+    }
+
+    if (dropZone) {
+      dropZone.addEventListener("animationend", (e) => {
+        if (e.animationName === "upload-wriggle") {
+          dropZone.classList.remove("is-wriggling");
+        }
+      });
+    }
+
     renderBtns.forEach((btn) => {
-      observer.observe(btn, { attributes: true, attributeFilter: ["disabled", "hidden"] });
+      observer.observe(btn, { attributes: true, attributeFilter: ["disabled", "aria-disabled", "hidden"] });
+      btn.addEventListener("click", () => {
+        if (!window.workingAudioBuffer && !btn.disabled) {
+          guideToAudioUpload();
+        }
+      });
     });
 
     const renderStarContainer = document.getElementById("renderStarContainer");
