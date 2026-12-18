@@ -1118,6 +1118,26 @@ if (downloadVideo) {
       observer.observe(btn, { attributes: true, attributeFilter: ["disabled", "hidden"] });
     });
 
+    const renderStarContainer = document.getElementById("renderStarContainer");
+    const progressTargets = [
+      document.getElementById("progressContainer"),
+      document.getElementById("flowerProgressContainer")
+    ].filter(Boolean);
+
+    function syncStarVisibility() {
+      if (!renderStarContainer) return;
+      const isRendering = progressTargets.some((el) => !el.classList.contains("hidden"));
+      renderStarContainer.classList.toggle("hidden", !isRendering);
+    }
+
+    if (renderStarContainer && progressTargets.length) {
+      const progressObserver = new MutationObserver(syncStarVisibility);
+      progressTargets.forEach((el) => {
+        progressObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
+      });
+      syncStarVisibility();
+    }
+
     updateHelperNote();
   }
 
