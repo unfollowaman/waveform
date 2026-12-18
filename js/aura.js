@@ -1110,6 +1110,67 @@
   }
 
   async function renderAuraFormat(analysisData, width, height, progressCallback, audioBuffer) {
+    const exportUtils = window.WaveformExport;
+    const exportW = width || 1080;
+    const exportH = height || 1080;
+    const fps = 60;
+    const totalFrames = analysisData.totalFrames;
+
+    // Primary path: Off-main-thread WebGL OffscreenCanvas + VideoEncoder in dedicated Web Worker
+    if (exportUtils && typeof exportUtils.canUseExportWorker === 'function' && exportUtils.canUseExportWorker()) {
+      try {
+        const rmsArr = new Float32Array(totalFrames);
+        const bassArr = new Float32Array(totalFrames);
+        const lowMidArr = new Float32Array(totalFrames);
+        const midArr = new Float32Array(totalFrames);
+        const highArr = new Float32Array(totalFrames);
+        const invFps = 1 / fps;
+        for (let i = 0; i < totalFrames; i++) {
+          const bands = (analysisData.metrics && analysisData.metrics[i]) || analysisData.features(i * invFps);
+          rmsArr[i] = (bands && bands.rms) || 0;
+          bassArr[i] = (bands && bands.bass) || 0;
+          lowMidArr[i] = (bands && bands.lowMid) || 0;
+          midArr[i] = (bands && bands.mid) || 0;
+          highArr[i] = (bands && bands.high) || 0;
+        }
+
+        const audioPacked = exportUtils.extractAudioChannelsCopy(audioBuffer);
+        const transferables = [
+          rmsArr.buffer,
+          bassArr.buffer,
+          lowMidArr.buffer,
+          midArr.buffer,
+          highArr.buffer
+        ].concat(audioPacked.transferables);
+
+        const workerResult = await exportUtils.runExportWorker(
+          {
+            mode: 'aura',
+            width: exportW,
+            height: exportH,
+            fps: fps,
+            totalFrames: totalFrames,
+            rms: rmsArr,
+            bass: bassArr,
+            lowMid: lowMidArr,
+            mid: midArr,
+            high: highArr,
+            vsSource: VERTEX_SHADER,
+            fsSource: FRAGMENT_SHADER,
+            audio: audioPacked.payload
+          },
+          transferables,
+          progressCallback
+        );
+        return workerResult.blob;
+      } catch (workerErr) {
+        if (workerErr && workerErr.stage !== 'init') {
+          throw workerErr;
+        }
+        console.warn('Export worker unavailable for Aura, falling back to main thread:', workerErr);
+      }
+    }
+
     if (!auraMp4MuxerPromise) {
       auraMp4MuxerPromise = import('../mp4-muxer.js').catch(function () {
         return import('./mp4-muxer.js');
@@ -1118,9 +1179,6 @@
     const mp4MuxerModule = await auraMp4MuxerPromise;
     const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
 
-    const exportUtils = window.WaveformExport;
-    const exportW = width || 1080;
-    const exportH = height || 1080;
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = exportW;
     exportCanvas.height = exportH;
@@ -1128,9 +1186,7 @@
     const exportGl = createWebGLRenderer(exportCanvas, false);
     const export2d = exportGl ? null : (exportCanvas.getContext('2d', { alpha: false, desynchronized: true }) || exportCanvas.getContext('2d'));
 
-    const fps = 60;
     const frameDurationMicros = 1_000_000 / fps;
-    const totalFrames = analysisData.totalFrames;
 
     const muxerOptions = {
       target: new Mp4Muxer.ArrayBufferTarget(),

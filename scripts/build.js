@@ -11,6 +11,7 @@ const JS_FILES = [
   { src: 'js/paper-material.js', out: 'js/paper-material.min.js' },
   { src: 'js/halftone.js', out: 'js/halftone.min.js' },
   { src: 'js/export-utils.js', out: 'js/export-utils.min.js' },
+  { src: 'js/export-worker.js', out: 'js/export-worker.min.js' },
   { src: 'js/features.js', out: 'js/features.min.js' },
   { src: 'js/hero-player.js', out: 'js/hero-player.min.js' },
   { src: 'js/orb.js', out: 'js/orb.min.js' },

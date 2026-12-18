@@ -644,22 +644,63 @@
   let orbMp4MuxerPromise = null;
 
   async function renderOrbFormat(analysisData, width, height, progressCallback, audioBuffer) {
+    const exportUtils = window.WaveformExport;
+    const fps = 60;
+    const totalFrames = analysisData.totalFrames;
+
+    // Primary path: Off-main-thread OffscreenCanvas + VideoEncoder in dedicated Web Worker
+    if (exportUtils && typeof exportUtils.canUseExportWorker === 'function' && exportUtils.canUseExportWorker()) {
+      try {
+        const ampArr = new Float32Array(totalFrames);
+        const bassArr = new Float32Array(totalFrames);
+        const midArr = new Float32Array(totalFrames);
+        const trebleArr = new Float32Array(totalFrames);
+        for (let i = 0; i < totalFrames; i++) {
+          const m = (analysisData.metrics && analysisData.metrics[i]) || analysisData.features(i / fps);
+          ampArr[i] = (m && (m.amplitude !== undefined ? m.amplitude : m.level)) || 0;
+          bassArr[i] = (m && m.bass) || 0;
+          midArr[i] = (m && m.mid) || 0;
+          trebleArr[i] = (m && m.treble) || 0;
+        }
+
+        const workerResult = await exportUtils.runExportWorker(
+          {
+            mode: 'orb',
+            width: 1080,
+            height: 1080,
+            fps: fps,
+            totalFrames: totalFrames,
+            pointCount: POINT_COUNT,
+            amp: ampArr,
+            bass: bassArr,
+            mid: midArr,
+            treble: trebleArr
+          },
+          [ampArr.buffer, bassArr.buffer, midArr.buffer, trebleArr.buffer],
+          progressCallback
+        );
+        return workerResult.blob;
+      } catch (workerErr) {
+        if (workerErr && workerErr.stage !== 'init') {
+          throw workerErr;
+        }
+        console.warn("Export worker unavailable for Orb, falling back to main thread:", workerErr);
+      }
+    }
+
     if (!orbMp4MuxerPromise) {
       orbMp4MuxerPromise = import('../mp4-muxer.js').catch(() => import('./mp4-muxer.js'));
     }
     const mp4MuxerModule = await orbMp4MuxerPromise;
     const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
 
-    const exportUtils = window.WaveformExport;
     const exportCanvas = document.createElement("canvas");
     exportCanvas.width = 1080;
     exportCanvas.height = 1080;
     const exportCtx = exportCanvas.getContext("2d", { alpha: false, desynchronized: true }) ||
                       exportCanvas.getContext("2d");
 
-    const fps = 60;
     const frameDurationMicros = 1_000_000 / fps;
-    const totalFrames = analysisData.totalFrames;
 
     // Silent MP4 export (NO audio track)
     const muxerOptions = {

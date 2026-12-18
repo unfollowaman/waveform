@@ -690,13 +690,6 @@ async function renderAndExportFlowerVideo() {
     const totalFrames = Math.ceil(effectiveDuration * fps);
     const frameDurationMicros = 1_000_000 / fps;
 
-    const exportCanvas = document.createElement("canvas");
-    exportCanvas.width = width;
-    exportCanvas.height = height;
-
-    // Disable preserveDrawingBuffer on dedicated export context for immediate GPU swap speed
-    exportRenderer = createWebGLRenderer(exportCanvas, false);
-
     // Fetch hi-res flower texture and check H.264 AVC hardware support in parallel with audio analysis
     const flowerIdxSnapshot = selectedFlowerIndex;
     const hiResPromise = flowerFullResImages[flowerIdxSnapshot]
@@ -713,7 +706,9 @@ async function renderAndExportFlowerVideo() {
           })
         : Promise.resolve(null));
 
-    const avcProbePromise = (typeof VideoEncoder !== "undefined" && typeof VideoEncoder.isConfigSupported === "function")
+    const canTryWorker = !!(exportUtils && typeof exportUtils.canUseExportWorker === 'function' && exportUtils.canUseExportWorker());
+
+    const avcProbePromise = (!canTryWorker && typeof VideoEncoder !== "undefined" && typeof VideoEncoder.isConfigSupported === "function")
       ? VideoEncoder.isConfigSupported({
           codec: "avc1.420034",
           width: width,
@@ -723,11 +718,104 @@ async function renderAndExportFlowerVideo() {
         }).then((res) => !!(res && res.supported)).catch(() => false)
       : Promise.resolve(false);
 
-    const [audioMetrics, baseImage, useMp4] = await Promise.all([
+    const [audioMetrics, baseImage, initialUseMp4] = await Promise.all([
       extractAudioMetrics(audioBuffer, totalFrames, fps),
       hiResPromise,
       avcProbePromise
     ]);
+
+    const updateFlowerProgress = (progress) => {
+      if (flowerProgressBarFill) flowerProgressBarFill.style.width = `${progress}%`;
+      if (flowerProgressPercentage) flowerProgressPercentage.textContent = `${progress}%`;
+      if (flowerProgressContainer) flowerProgressContainer.setAttribute("aria-valuenow", progress.toString());
+    };
+
+    // Primary path: Off-main-thread WebGL OffscreenCanvas + VideoEncoder in dedicated Web Worker
+    if (canTryWorker) {
+      let imageBitmap = null;
+      try {
+        if (baseImage && typeof createImageBitmap === 'function') {
+          imageBitmap = await createImageBitmap(baseImage);
+        }
+        const amplitudes = new Float32Array(totalFrames);
+        const frequencies = new Float32Array(totalFrames);
+        for (let i = 0; i < totalFrames; i++) {
+          const m = audioMetrics[i];
+          if (m) {
+            amplitudes[i] = m.amplitude || 0;
+            frequencies[i] = m.frequency || 0;
+          }
+        }
+        const audioPacked = exportUtils.extractAudioChannelsCopy(audioBuffer);
+        const transferables = [amplitudes.buffer, frequencies.buffer].concat(audioPacked.transferables);
+        if (imageBitmap) transferables.push(imageBitmap);
+
+        const workerResult = await exportUtils.runExportWorker(
+          {
+            mode: 'flower',
+            width: width,
+            height: height,
+            fps: fps,
+            totalFrames: totalFrames,
+            amplitudes: amplitudes,
+            frequencies: frequencies,
+            imageBitmap: imageBitmap,
+            vsSource: VS_SOURCE,
+            fsSource: FS_SOURCE,
+            audio: audioPacked.payload
+          },
+          transferables,
+          updateFlowerProgress
+        );
+        // Ownership transferred to worker
+        imageBitmap = null;
+
+        const isMp4Result = workerResult.ext === 'MP4';
+        const url = URL.createObjectURL(workerResult.blob);
+        window.__waveformFlowerExt = isMp4Result ? 'MP4' : 'WebM';
+        if (flowerDownloadVideo) {
+          flowerDownloadVideo.href = url;
+          flowerDownloadVideo.download = isMp4Result ? 'flower-1x1.mp4' : 'flower-1x1.webm';
+          flowerDownloadVideo.textContent = isMp4Result ? 'Download MP4' : 'Download WebM';
+        }
+
+        if (flowerProgressContainer) flowerProgressContainer.classList.add("hidden");
+        if (flowerDownloadContainer) flowerDownloadContainer.classList.remove("hidden");
+        if (flowerStatusLine) {
+          flowerStatusLine.textContent = "Video ready.";
+          flowerStatusLine.classList.remove("hidden");
+        }
+        if (flowerDownloadVideo) {
+          flowerDownloadVideo.focus();
+        }
+        return;
+      } catch (workerErr) {
+        if (imageBitmap && typeof imageBitmap.close === 'function') {
+          try { imageBitmap.close(); } catch (e) {}
+        }
+        if (workerErr && workerErr.stage !== 'init') {
+          throw workerErr;
+        }
+        logWarn("Export worker unavailable for Flower, falling back to main thread:", workerErr);
+      }
+    }
+
+    const useMp4 = canTryWorker && typeof VideoEncoder !== "undefined" && typeof VideoEncoder.isConfigSupported === "function"
+      ? await VideoEncoder.isConfigSupported({
+          codec: "avc1.420034",
+          width: width,
+          height: height,
+          bitrate: 10_000_000,
+          framerate: fps
+        }).then((res) => !!(res && res.supported)).catch(() => false)
+      : initialUseMp4;
+
+    const exportCanvas = document.createElement("canvas");
+    exportCanvas.width = width;
+    exportCanvas.height = height;
+
+    // Disable preserveDrawingBuffer on dedicated export context for immediate GPU swap speed
+    exportRenderer = createWebGLRenderer(exportCanvas, false);
 
     if (exportRenderer && baseImage) {
       exportRenderer.setTexture(baseImage);

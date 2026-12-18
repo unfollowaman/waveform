@@ -603,22 +603,60 @@ async function isOpusSupported(opusConfig) {
 
 // Render loop that executes fast canvas capture using WebCodecs
 async function renderFormat(envelope, width, height, progressCallback, audioBuffer = window.workingAudioBuffer) {
+  const exportUtils = window.WaveformExport;
+  const fps = 60;
+  const totalFrames = envelope.length;
+
+  // Primary path: Off-main-thread OffscreenCanvas + VideoEncoder in dedicated Web Worker
+  if (exportUtils && typeof exportUtils.canUseExportWorker === 'function' && exportUtils.canUseExportWorker()) {
+    try {
+      let flatEnvelope;
+      if (totalFrames > 0 && envelope[0] && envelope[0].buffer && envelope[0].buffer.byteLength === totalFrames * 48 * 4) {
+        flatEnvelope = new Float32Array(envelope[0].buffer.slice(0));
+      } else {
+        flatEnvelope = new Float32Array(totalFrames * 48);
+        for (let i = 0; i < totalFrames; i++) {
+          const row = envelope[i];
+          if (row) flatEnvelope.set(row, i * 48);
+        }
+      }
+      const audioPacked = exportUtils.extractAudioChannelsCopy(audioBuffer);
+      const transferables = [flatEnvelope.buffer].concat(audioPacked.transferables);
+      const workerResult = await exportUtils.runExportWorker(
+        {
+          mode: 'lines',
+          width: width,
+          height: height,
+          fps: fps,
+          totalFrames: totalFrames,
+          envelope: flatEnvelope,
+          audio: audioPacked.payload
+        },
+        transferables,
+        progressCallback
+      );
+      return workerResult.blob;
+    } catch (workerErr) {
+      if (workerErr && workerErr.stage !== 'init') {
+        throw workerErr;
+      }
+      logWarn("Export worker unavailable for Lines, falling back to main thread:", workerErr);
+    }
+  }
+
   if (!mp4MuxerPromise) {
     mp4MuxerPromise = import('./mp4-muxer.js');
   }
   const mp4MuxerModule = await mp4MuxerPromise;
   const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
 
-  const exportUtils = window.WaveformExport;
   const offscreenCanvas = document.createElement("canvas");
   offscreenCanvas.width = width;
   offscreenCanvas.height = height;
   const offscreenCtx = offscreenCanvas.getContext("2d", { alpha: false, desynchronized: true }) ||
                        offscreenCanvas.getContext("2d");
 
-  const fps = 60;
   const frameDurationMicros = 1_000_000 / fps;
-  const totalFrames = envelope.length;
 
   const muxerOptions = {
     target: new Mp4Muxer.ArrayBufferTarget(),

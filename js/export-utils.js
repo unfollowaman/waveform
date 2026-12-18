@@ -342,11 +342,120 @@
     });
   }
 
+  function canUseExportWorker() {
+    return (
+      typeof Worker !== 'undefined' &&
+      typeof OffscreenCanvas !== 'undefined' &&
+      typeof VideoEncoder !== 'undefined' &&
+      typeof VideoFrame !== 'undefined'
+    );
+  }
+
+  function extractAudioChannelsCopy(audioBuffer) {
+    if (!audioBuffer) return { payload: null, transferables: [] };
+    const numChannels = audioBuffer.numberOfChannels;
+    const channels = new Array(numChannels);
+    const transferables = new Array(numChannels);
+    for (let c = 0; c < numChannels; c++) {
+      const copy = new Float32Array(audioBuffer.getChannelData(c));
+      channels[c] = copy;
+      transferables[c] = copy.buffer;
+    }
+    return {
+      payload: {
+        channels: channels,
+        sampleRate: audioBuffer.sampleRate,
+        numberOfChannels: numChannels,
+        totalFrames: audioBuffer.length
+      },
+      transferables: transferables
+    };
+  }
+
+  function getExportWorkerUrl() {
+    // Match minified bundle when loaded from index.html (export-utils.min.js), else dev file
+    const scripts = document.querySelectorAll('script[src*="export-utils"]');
+    const isMin = scripts.length > 0 && scripts[0].getAttribute('src').indexOf('.min.js') !== -1;
+    return isMin ? 'js/export-worker.min.js' : 'js/export-worker.js';
+  }
+
+  function runExportWorker(payload, transferables, onProgress) {
+    if (!canUseExportWorker()) {
+      const err = new Error('Export worker unsupported');
+      err.stage = 'init';
+      return Promise.reject(err);
+    }
+
+    return new Promise(function (resolve, reject) {
+      let worker = null;
+      let settled = false;
+
+      function finishError(err) {
+        if (settled) return;
+        settled = true;
+        if (worker) {
+          try { worker.terminate(); } catch (e) {}
+          worker = null;
+        }
+        reject(err);
+      }
+
+      try {
+        worker = new Worker(getExportWorkerUrl(), { type: 'module' });
+      } catch (e) {
+        const initErr = new Error((e && e.message) ? e.message : 'Failed to start export worker');
+        initErr.stage = 'init';
+        finishError(initErr);
+        return;
+      }
+
+      worker.onmessage = function (ev) {
+        const msg = ev.data;
+        if (!msg) return;
+        if (msg.type === 'progress') {
+          if (onProgress) onProgress(msg.value);
+        } else if (msg.type === 'done') {
+          if (settled) return;
+          settled = true;
+          try { worker.terminate(); } catch (e) {}
+          worker = null;
+          const mimeType = msg.mimeType || 'video/mp4';
+          resolve({
+            blob: new Blob([msg.buffer], { type: mimeType }),
+            mimeType: mimeType,
+            ext: msg.ext || 'MP4'
+          });
+        } else if (msg.type === 'error') {
+          const err = new Error(msg.message || 'Export worker failed');
+          err.stage = msg.stage || 'encode';
+          finishError(err);
+        }
+      };
+
+      worker.onerror = function (ev) {
+        const err = new Error((ev && ev.message) ? ev.message : 'Export worker runtime error');
+        err.stage = 'init';
+        finishError(err);
+      };
+
+      try {
+        worker.postMessage(payload, transferables || []);
+      } catch (e) {
+        const postErr = new Error((e && e.message) ? e.message : 'Failed to transfer data to export worker');
+        postErr.stage = 'init';
+        finishError(postErr);
+      }
+    });
+  }
+
   window.WaveformExport = {
     yieldFast: yieldFast,
     configureFastVideoEncoder: configureFastVideoEncoder,
     selectAudioCodec: selectAudioCodec,
     startConcurrentAudioEncode: startConcurrentAudioEncode,
-    runFftWorker: runFftWorker
+    runFftWorker: runFftWorker,
+    canUseExportWorker: canUseExportWorker,
+    extractAudioChannelsCopy: extractAudioChannelsCopy,
+    runExportWorker: runExportWorker
   };
 })();
