@@ -14,6 +14,7 @@ const JS_FILES = [
   { src: 'js/hero-player.js', out: 'js/hero-player.min.js' },
   { src: 'js/orb.js', out: 'js/orb.min.js' },
   { src: 'js/orb-export.js', out: 'js/orb-export.min.js' },
+  { src: 'js/aura.js', out: 'js/aura.min.js' },
   { src: 'script.js', out: 'script.min.js' },
   { src: 'flower.js', out: 'flower.min.js' }
 ];

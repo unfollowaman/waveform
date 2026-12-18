@@ -119,6 +119,7 @@
     playBtn.setAttribute("aria-label", playing ? "Pause audio preview" : "Play audio preview");
     if (playIcon) playIcon.classList.toggle("hidden", playing);
     if (pauseIcon) pauseIcon.classList.toggle("hidden", !playing);
+    window.dispatchEvent(new CustomEvent("waveformplayback", { detail: { isPlaying: playing } }));
   }
 
   function drawLinesLiveFrame() {
@@ -287,11 +288,26 @@
       pauseOffset = frac * window.workingAudioBuffer.duration;
       if (timeCurrentEl) timeCurrentEl.textContent = formatMMSS(pauseOffset);
       renderWaveformDOM(currentBars, frac);
+      window.dispatchEvent(new CustomEvent("waveformseek", { detail: { currentTime: pauseOffset } }));
       if (wasPlaying) {
         startPlayback();
       }
     });
   }
+
+  window.getWaveformPlaybackState = function () {
+    let currentTime = pauseOffset;
+    if (isPlaying && audioCtx && activeBuffer) {
+      currentTime = Math.min(activeBuffer.duration, pauseOffset + (audioCtx.currentTime - playStartTime));
+    }
+    return {
+      isPlaying: isPlaying,
+      currentTime: currentTime,
+      duration: activeBuffer ? activeBuffer.duration : 0,
+      analyserNode: analyserNode,
+      hasBuffer: !!window.workingAudioBuffer
+    };
+  };
 
   window.addEventListener("audioloaded", (e) => {
     stopPlayback(true);

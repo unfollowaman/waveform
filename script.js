@@ -370,6 +370,8 @@ function handleSelectedFile(file) {
   if (renderFlowerBtnEl) setButtonDisabled(renderFlowerBtnEl, true, "Add an audio file to create a flower video");
   const renderOrbBtnEl = document.getElementById("renderOrbBtn");
   if (renderOrbBtnEl) setButtonDisabled(renderOrbBtnEl, true, "Add an audio file to create an orb video");
+  const renderAuraBtnEl = document.getElementById("renderAuraBtn");
+  if (renderAuraBtnEl) setButtonDisabled(renderAuraBtnEl, true, "Add an audio file to create an aura video");
 
   if (progressContainer) progressContainer.classList.add("hidden");
   if (downloadContainer) downloadContainer.classList.add("hidden");
@@ -439,6 +441,7 @@ function handleSelectedFile(file) {
       setButtonDisabled(renderBtn, false, "", "Create video");
       if (renderFlowerBtnEl) setButtonDisabled(renderFlowerBtnEl, false, "", "Create video");
       if (renderOrbBtnEl) setButtonDisabled(renderOrbBtnEl, false, "", "Create video");
+      if (renderAuraBtnEl) setButtonDisabled(renderAuraBtnEl, false, "", "Create video");
 
       window.dispatchEvent(new CustomEvent("audioloaded", { detail: { audioBuffer: window.workingAudioBuffer } }));
     }, (err) => {
@@ -980,6 +983,7 @@ if (downloadVideo) {
       const val = checked ? checked.value : "lines";
       if (val === "flower") return "Flower style";
       if (val === "orb") return "Orb style";
+      if (val === "aura") return "Aura style";
       return "Lines style";
     }
 
@@ -1079,7 +1083,8 @@ if (downloadVideo) {
     const renderBtns = [
       document.getElementById("renderBtn"),
       document.getElementById("renderFlowerBtn"),
-      document.getElementById("renderOrbBtn")
+      document.getElementById("renderOrbBtn"),
+      document.getElementById("renderAuraBtn")
     ].filter(Boolean);
 
     renderBtns.forEach((btn) => {
