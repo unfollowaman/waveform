@@ -17,7 +17,9 @@ let flowerCards = [];
 let cardVisibility = [];
 let flowerCardObserver = null;
 let flowerMuxerPromise = null;
+let flowerMp4MuxerPromise = null;
 let flowerGridInitialized = false;
+const flowerMetricsCache = new WeakMap();
 
 // Immutable frozen zero metric object reused for silent frames to avoid heap allocation churn
 const ZERO_METRIC = Object.freeze({ amplitude: 0, frequency: 0 });
@@ -159,9 +161,16 @@ void main() {
 }
 `;
 
-function createWebGLRenderer(canvas) {
-  const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true }) ||
-             canvas.getContext("experimental-webgl", { preserveDrawingBuffer: true });
+function createWebGLRenderer(canvas, preserveDrawingBuffer = true) {
+  const glOpts = {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    preserveDrawingBuffer: !!preserveDrawingBuffer
+  };
+  const gl = canvas.getContext("webgl", glOpts) ||
+             canvas.getContext("experimental-webgl", glOpts);
   if (!gl) {
     logError("WebGL not supported");
     return null;
@@ -255,7 +264,20 @@ function createWebGLRenderer(canvas) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  return { gl, setTexture, render };
+  function destroy() {
+    const loseExt = gl.getExtension("WEBGL_lose_context");
+    if (currentTexture) {
+      gl.deleteTexture(currentTexture);
+      currentTexture = null;
+    }
+    gl.deleteBuffer(positionBuffer);
+    gl.deleteProgram(program);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (loseExt) loseExt.loseContext();
+  }
+
+  return { gl, setTexture, render, destroy };
 }
 
 function initFlowerGrid() {
@@ -459,6 +481,11 @@ async function extractAudioMetrics(audioBuffer, totalFrames, fps = 60) {
     return new Array(totalFrames).fill(ZERO_METRIC);
   }
 
+  const isStandard60Fps = (fps === 60 && totalFrames === Math.ceil(audioBuffer.duration * 60));
+  if (isStandard60Fps && flowerMetricsCache.has(audioBuffer)) {
+    return flowerMetricsCache.get(audioBuffer);
+  }
+
   const sampleRate = audioBuffer.sampleRate;
   const totalSamples = audioBuffer.length;
   const samplesPerFrame = sampleRate / fps;
@@ -560,7 +587,26 @@ async function extractAudioMetrics(audioBuffer, totalFrames, fps = 60) {
       : { amplitude: normAmp, frequency: normFreq };
   }
 
+  if (isStandard60Fps) {
+    flowerMetricsCache.set(audioBuffer, metrics);
+  }
   return metrics;
+}
+
+function prewarmFlowerMetrics() {
+  const buf = window.workingAudioBuffer;
+  if (!buf || flowerMetricsCache.has(buf)) return;
+  const totalFrames = Math.ceil(buf.duration * 60);
+  const run = () => {
+    if (window.workingAudioBuffer === buf && !flowerMetricsCache.has(buf)) {
+      extractAudioMetrics(buf, totalFrames, 60).catch(() => {});
+    }
+  };
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(run, { timeout: 1200 });
+  } else {
+    setTimeout(run, 150);
+  }
 }
 
 // Helper to update button disabled state, aria-disabled attribute, and tooltip
@@ -597,8 +643,16 @@ if (aspectRatioSectionEl) {
   observer.observe(aspectRatioSectionEl, { attributes: true });
 }
 
-window.addEventListener("audioloaded", syncFlowerRenderBtn);
-window.addEventListener("stylechange", syncFlowerRenderBtn);
+window.addEventListener("audioloaded", () => {
+  syncFlowerRenderBtn();
+  prewarmFlowerMetrics();
+});
+window.addEventListener("stylechange", (e) => {
+  syncFlowerRenderBtn();
+  if (e && e.detail && e.detail.style === "flower") {
+    prewarmFlowerMetrics();
+  }
+});
 
 // Render Export
 async function renderAndExportFlowerVideo() {
@@ -623,12 +677,16 @@ async function renderAndExportFlowerVideo() {
   if (flowerProgressPercentage) flowerProgressPercentage.textContent = "0%";
   if (flowerProgressContainer) flowerProgressContainer.setAttribute("aria-valuenow", "0");
 
+  let exportRenderer = null;
+
   try {
     const fps = 60;
     const width = 1080;
     const height = 1080;
+    const exportUtils = window.WaveformExport;
+    const audioBuffer = window.workingAudioBuffer;
 
-    const effectiveDuration = window.workingAudioBuffer.duration;
+    const effectiveDuration = audioBuffer.duration;
     const totalFrames = Math.ceil(effectiveDuration * fps);
     const frameDurationMicros = 1_000_000 / fps;
 
@@ -636,142 +694,178 @@ async function renderAndExportFlowerVideo() {
     exportCanvas.width = width;
     exportCanvas.height = height;
 
-    const exportRenderer = createWebGLRenderer(exportCanvas);
-    let baseImage = flowerFullResImages[selectedFlowerIndex] || null;
-    if (!baseImage && FLOWERS[selectedFlowerIndex]) {
-      baseImage = await new Promise((resolve) => {
-        const hiImg = new Image();
-        hiImg.onload = () => {
-          flowerFullResImages[selectedFlowerIndex] = hiImg;
-          resolve(hiImg);
-        };
-        hiImg.onerror = () => resolve(flowerBaseImages[selectedFlowerIndex] || null);
-        hiImg.src = FLOWERS[selectedFlowerIndex].path;
-      });
-    }
+    // Disable preserveDrawingBuffer on dedicated export context for immediate GPU swap speed
+    exportRenderer = createWebGLRenderer(exportCanvas, false);
+
+    // Fetch hi-res flower texture and check H.264 AVC hardware support in parallel with audio analysis
+    const flowerIdxSnapshot = selectedFlowerIndex;
+    const hiResPromise = flowerFullResImages[flowerIdxSnapshot]
+      ? Promise.resolve(flowerFullResImages[flowerIdxSnapshot])
+      : (FLOWERS[flowerIdxSnapshot]
+        ? new Promise((resolve) => {
+            const hiImg = new Image();
+            hiImg.onload = () => {
+              flowerFullResImages[flowerIdxSnapshot] = hiImg;
+              resolve(hiImg);
+            };
+            hiImg.onerror = () => resolve(flowerBaseImages[flowerIdxSnapshot] || null);
+            hiImg.src = FLOWERS[flowerIdxSnapshot].path;
+          })
+        : Promise.resolve(null));
+
+    const avcProbePromise = (typeof VideoEncoder !== "undefined" && typeof VideoEncoder.isConfigSupported === "function")
+      ? VideoEncoder.isConfigSupported({
+          codec: "avc1.420034",
+          width: width,
+          height: height,
+          bitrate: 10_000_000,
+          framerate: fps
+        }).then((res) => !!(res && res.supported)).catch(() => false)
+      : Promise.resolve(false);
+
+    const [audioMetrics, baseImage, useMp4] = await Promise.all([
+      extractAudioMetrics(audioBuffer, totalFrames, fps),
+      hiResPromise,
+      avcProbePromise
+    ]);
+
     if (exportRenderer && baseImage) {
       exportRenderer.setTexture(baseImage);
     }
 
-    // Extract audio metrics per frame
-    const audioMetrics = await extractAudioMetrics(window.workingAudioBuffer, totalFrames, fps);
-
-    if (!flowerMuxerPromise) {
-      flowerMuxerPromise = import('./webm-muxer.js');
-    }
-    const webmMuxerModule = await flowerMuxerPromise;
-    const WebMMuxer = webmMuxerModule.WebMMuxer || webmMuxerModule.default || window.WebMMuxer;
-
+    let muxer = null;
     let selectedAudioCodec = null;
     let encoderAudioCodecString = null;
-    const audioBuffer = window.workingAudioBuffer;
+    let videoCodecTarget = useMp4 ? 'avc1.420034' : 'vp09.00.10.08';
 
-    if (audioBuffer && typeof isOpusSupported === "function") {
-      const opusConfig = {
-        codec: 'opus',
-        sampleRate: audioBuffer.sampleRate,
-        numberOfChannels: audioBuffer.numberOfChannels,
-        bitrate: 128_000
-      };
-      if (await isOpusSupported(opusConfig)) {
-        selectedAudioCodec = 'opus';
-        encoderAudioCodecString = 'opus';
+    if (audioBuffer) {
+      if (exportUtils && typeof exportUtils.selectAudioCodec === 'function') {
+        const audioChoice = await exportUtils.selectAudioCodec(audioBuffer, !useMp4);
+        if (audioChoice) {
+          selectedAudioCodec = audioChoice.muxerCodec;
+          encoderAudioCodecString = audioChoice.encoderCodec;
+        }
+      } else if (typeof isOpusSupported === "function") {
+        const opusConfig = {
+          codec: 'opus',
+          sampleRate: audioBuffer.sampleRate,
+          numberOfChannels: audioBuffer.numberOfChannels,
+          bitrate: 128_000
+        };
+        if (await isOpusSupported(opusConfig)) {
+          selectedAudioCodec = 'opus';
+          encoderAudioCodecString = 'opus';
+        }
       }
     }
 
-    const muxerOptions = {
-      target: new WebMMuxer.ArrayBufferTarget(),
-      video: {
-        codec: 'V_VP9',
-        width: width,
-        height: height
+    if (useMp4) {
+      if (!flowerMp4MuxerPromise) {
+        flowerMp4MuxerPromise = import('./mp4-muxer.js');
       }
-    };
-
-    if (selectedAudioCodec) {
-      muxerOptions.audio = {
-        codec: 'A_OPUS',
-        numberOfChannels: audioBuffer.numberOfChannels,
-        sampleRate: audioBuffer.sampleRate
+      const mp4MuxerModule = await flowerMp4MuxerPromise;
+      const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
+      const muxerOptions = {
+        target: new Mp4Muxer.ArrayBufferTarget(),
+        video: { codec: 'avc', width: width, height: height },
+        fastStart: 'in-memory'
       };
+      if (selectedAudioCodec) {
+        muxerOptions.audio = {
+          codec: selectedAudioCodec,
+          numberOfChannels: audioBuffer.numberOfChannels,
+          sampleRate: audioBuffer.sampleRate
+        };
+      }
+      muxer = new Mp4Muxer.Muxer(muxerOptions);
+    } else {
+      if (!flowerMuxerPromise) {
+        flowerMuxerPromise = import('./webm-muxer.js');
+      }
+      const webmMuxerModule = await flowerMuxerPromise;
+      const WebMMuxer = webmMuxerModule.WebMMuxer || webmMuxerModule.default || window.WebMMuxer;
+      const muxerOptions = {
+        target: new WebMMuxer.ArrayBufferTarget(),
+        video: { codec: 'V_VP9', width: width, height: height }
+      };
+      if (selectedAudioCodec) {
+        muxerOptions.audio = {
+          codec: 'A_OPUS',
+          numberOfChannels: audioBuffer.numberOfChannels,
+          sampleRate: audioBuffer.sampleRate
+        };
+      }
+      muxer = new WebMMuxer.Muxer(muxerOptions);
     }
 
-    let muxer = new WebMMuxer.Muxer(muxerOptions);
-
-    let videoEncoder = new VideoEncoder({
+    const videoEncoder = new VideoEncoder({
       output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
       error: e => logError("VideoEncoder Error:", e)
     });
 
-    videoEncoder.configure({
-      codec: 'vp09.00.10.08',
+    const videoOpts = {
+      codec: videoCodecTarget,
       width: width,
       height: height,
-      bitrate: 8_000_000,
+      bitrate: 10_000_000,
       framerate: fps
-    });
+    };
+    if (exportUtils && typeof exportUtils.configureFastVideoEncoder === 'function') {
+      await exportUtils.configureFastVideoEncoder(videoEncoder, videoOpts);
+    } else {
+      videoEncoder.configure(videoOpts);
+    }
 
-    let audioEncoder = null;
-    if (selectedAudioCodec) {
-      audioEncoder = new AudioEncoder({
+    // Encode audio concurrently with WebGL frame rendering
+    let audioPromise = Promise.resolve();
+    if (selectedAudioCodec && audioBuffer && exportUtils && typeof exportUtils.startConcurrentAudioEncode === 'function') {
+      audioPromise = exportUtils.startConcurrentAudioEncode(audioBuffer, encoderAudioCodecString, muxer, (e) => logError("AudioEncoder Error:", e));
+    } else if (selectedAudioCodec && audioBuffer) {
+      const audioEncoder = new AudioEncoder({
         output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
         error: e => logError("AudioEncoder Error:", e)
       });
-
       audioEncoder.configure({
         codec: encoderAudioCodecString,
         sampleRate: audioBuffer.sampleRate,
         numberOfChannels: audioBuffer.numberOfChannels,
         bitrate: 128_000
       });
-
-      const sampleRate = audioBuffer.sampleRate;
-      const numChannels = audioBuffer.numberOfChannels;
-      const totalAudioFrames = audioBuffer.length;
-      const chunkSize = 16384;
-      const maxPcmSamples = numChannels * chunkSize;
-      const pcmDataBuffer = new Float32Array(maxPcmSamples);
-
-      const channelDataList = [];
-      for (let c = 0; c < numChannels; c++) {
-        channelDataList.push(audioBuffer.getChannelData(c));
-      }
-
-      for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
-        while (audioEncoder.encodeQueueSize > 2) {
-          await new Promise(resolve => {
-            audioEncoder.addEventListener("dequeue", resolve, { once: true });
+      audioPromise = (async () => {
+        const sampleRate = audioBuffer.sampleRate;
+        const numChannels = audioBuffer.numberOfChannels;
+        const totalAudioFrames = audioBuffer.length;
+        const chunkSize = 16384;
+        const pcmDataBuffer = new Float32Array(numChannels * chunkSize);
+        const channelDataList = [];
+        for (let c = 0; c < numChannels; c++) channelDataList.push(audioBuffer.getChannelData(c));
+        for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
+          while (audioEncoder.encodeQueueSize > 8) {
+            await new Promise(resolve => audioEncoder.addEventListener("dequeue", resolve, { once: true }));
+          }
+          const numFrames = Math.min(chunkSize, totalAudioFrames - offset);
+          const pcmData = (numFrames === chunkSize) ? pcmDataBuffer : pcmDataBuffer.subarray(0, numChannels * numFrames);
+          for (let c = 0; c < numChannels; c++) pcmData.set(channelDataList[c].subarray(offset, offset + numFrames), c * numFrames);
+          const audioData = new AudioData({
+            format: 'f32-planar',
+            sampleRate,
+            numberOfFrames: numFrames,
+            numberOfChannels: numChannels,
+            timestamp: Math.round((offset / sampleRate) * 1_000_000),
+            data: pcmData
           });
+          audioEncoder.encode(audioData);
+          audioData.close();
         }
-
-        const numFrames = Math.min(chunkSize, totalAudioFrames - offset);
-        const pcmData = (numFrames === chunkSize)
-          ? pcmDataBuffer
-          : pcmDataBuffer.subarray(0, numChannels * numFrames);
-
-        for (let c = 0; c < numChannels; c++) {
-          const channelData = channelDataList[c];
-          pcmData.set(channelData.subarray(offset, offset + numFrames), c * numFrames);
-        }
-
-        const timestampMicros = Math.round((offset / sampleRate) * 1_000_000);
-
-        const audioData = new AudioData({
-          format: 'f32-planar',
-          sampleRate: sampleRate,
-          numberOfFrames: numFrames,
-          numberOfChannels: numChannels,
-          timestamp: timestampMicros,
-          data: pcmData
-        });
-
-        audioEncoder.encode(audioData);
-        audioData.close();
-      }
+        await audioEncoder.flush();
+        audioEncoder.close();
+      })();
     }
 
+    let lastYieldTime = performance.now();
+
     for (let i = 0; i < totalFrames; i++) {
-      while (videoEncoder.encodeQueueSize > 2) {
+      while (videoEncoder.encodeQueueSize > 10) {
         await new Promise(resolve => {
           videoEncoder.addEventListener("dequeue", resolve, { once: true });
         });
@@ -789,37 +883,41 @@ async function renderAndExportFlowerVideo() {
         duration: frameDurationMicros
       });
 
-      videoEncoder.encode(frame);
+      videoEncoder.encode(frame, { keyFrame: i % 120 === 0 });
       frame.close();
 
       if (i % 15 === 0) {
-        const progress = Math.min(100, Math.round((i / totalFrames) * 100));
+        const progress = Math.min(96, Math.round((i / Math.max(1, totalFrames)) * 96));
         if (flowerProgressBarFill) flowerProgressBarFill.style.width = `${progress}%`;
         if (flowerProgressPercentage) flowerProgressPercentage.textContent = `${progress}%`;
         if (flowerProgressContainer) flowerProgressContainer.setAttribute("aria-valuenow", progress.toString());
       }
+
+      if (performance.now() - lastYieldTime > 16) {
+        if (exportUtils && typeof exportUtils.yieldFast === 'function') {
+          await exportUtils.yieldFast();
+        }
+        lastYieldTime = performance.now();
+      }
     }
+
+    await Promise.all([audioPromise, videoEncoder.flush()]);
+    videoEncoder.close();
+    muxer.finalize();
 
     if (flowerProgressBarFill) flowerProgressBarFill.style.width = "100%";
     if (flowerProgressPercentage) flowerProgressPercentage.textContent = "100%";
     if (flowerProgressContainer) flowerProgressContainer.setAttribute("aria-valuenow", "100");
 
-    if (audioEncoder) {
-      await audioEncoder.flush();
-      audioEncoder.close();
-    }
-
-    await videoEncoder.flush();
-    videoEncoder.close();
-    muxer.finalize();
-
     const buffer = muxer.target.buffer;
-    const blob = new Blob([buffer], { type: 'video/webm' });
+    const blob = new Blob([buffer], { type: useMp4 ? 'video/mp4' : 'video/webm' });
     const url = URL.createObjectURL(blob);
 
+    window.__waveformFlowerExt = useMp4 ? 'MP4' : 'WebM';
     if (flowerDownloadVideo) {
       flowerDownloadVideo.href = url;
-      flowerDownloadVideo.download = `flower-1x1.webm`;
+      flowerDownloadVideo.download = useMp4 ? 'flower-1x1.mp4' : 'flower-1x1.webm';
+      flowerDownloadVideo.textContent = useMp4 ? 'Download MP4' : 'Download WebM';
     }
 
     if (flowerProgressContainer) flowerProgressContainer.classList.add("hidden");
@@ -840,6 +938,9 @@ async function renderAndExportFlowerVideo() {
     }
     if (flowerProgressContainer) flowerProgressContainer.classList.add("hidden");
   } finally {
+    if (exportRenderer && typeof exportRenderer.destroy === 'function') {
+      exportRenderer.destroy();
+    }
     setButtonDisabled(renderFlowerBtn, false, "", "Create video");
     startAllPreviews();
   }

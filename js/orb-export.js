@@ -36,10 +36,12 @@
     var mp4MuxerModule = await orbMp4MuxerPromise;
     var Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
 
+    var exportUtils = window.WaveformExport;
     var offscreenCanvas = document.createElement("canvas");
     offscreenCanvas.width = width;
     offscreenCanvas.height = height;
-    var offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
+    var offscreenCtx = offscreenCanvas.getContext("2d", { alpha: false, desynchronized: true }) ||
+                       offscreenCanvas.getContext("2d");
 
     var fps = 60;
     var frameDurationMicros = 1_000_000 / fps;
@@ -59,29 +61,33 @@
     var encoderAudioCodecString = null;
 
     if (audioBuffer) {
-      var aacConfig = {
-        codec: 'mp4a.40.2',
-        sampleRate: audioBuffer.sampleRate,
-        numberOfChannels: audioBuffer.numberOfChannels,
-        bitrate: 128_000
-      };
-
-      var aacSupported = await isAACSupported(aacConfig);
-
-      if (aacSupported) {
-        selectedAudioCodec = 'aac';
-        encoderAudioCodecString = 'mp4a.40.2';
+      if (exportUtils && typeof exportUtils.selectAudioCodec === 'function') {
+        var audioChoice = await exportUtils.selectAudioCodec(audioBuffer, false);
+        if (audioChoice) {
+          selectedAudioCodec = audioChoice.muxerCodec;
+          encoderAudioCodecString = audioChoice.encoderCodec;
+        }
       } else {
-        var opusConfig = {
-          codec: 'opus',
+        var aacConfig = {
+          codec: 'mp4a.40.2',
           sampleRate: audioBuffer.sampleRate,
           numberOfChannels: audioBuffer.numberOfChannels,
           bitrate: 128_000
         };
-        var opusSupported = await isOpusSupported(opusConfig);
-        if (opusSupported) {
-          selectedAudioCodec = 'opus';
-          encoderAudioCodecString = 'opus';
+        if (await isAACSupported(aacConfig)) {
+          selectedAudioCodec = 'aac';
+          encoderAudioCodecString = 'mp4a.40.2';
+        } else {
+          var opusConfig = {
+            codec: 'opus',
+            sampleRate: audioBuffer.sampleRate,
+            numberOfChannels: audioBuffer.numberOfChannels,
+            bitrate: 128_000
+          };
+          if (await isOpusSupported(opusConfig)) {
+            selectedAudioCodec = 'opus';
+            encoderAudioCodecString = 'opus';
+          }
         }
       }
     }
@@ -106,82 +112,66 @@
       width: width,
       height: height,
       bitrate: 8_000_000,
-      framerate: fps,
+      framerate: fps
     };
-    videoEncoder.configure(videoConfig);
+    if (exportUtils && typeof exportUtils.configureFastVideoEncoder === 'function') {
+      await exportUtils.configureFastVideoEncoder(videoEncoder, videoConfig);
+    } else {
+      videoEncoder.configure(videoConfig);
+    }
 
-    var audioEncoder = null;
-    if (selectedAudioCodec) {
-      audioEncoder = new AudioEncoder({
+    var audioPromise = Promise.resolve();
+    if (selectedAudioCodec && audioBuffer && exportUtils && typeof exportUtils.startConcurrentAudioEncode === 'function') {
+      audioPromise = exportUtils.startConcurrentAudioEncode(audioBuffer, encoderAudioCodecString, muxer, function (e) {
+        console.error("Orb AudioEncoder error:", e);
+      });
+    } else if (selectedAudioCodec && audioBuffer) {
+      var audioEncoder = new AudioEncoder({
         output: function (chunk, meta) { muxer.addAudioChunk(chunk, meta); },
         error: function (e) { console.error("Orb AudioEncoder error:", e); }
       });
-
       audioEncoder.configure({
         codec: encoderAudioCodecString,
         sampleRate: audioBuffer.sampleRate,
         numberOfChannels: audioBuffer.numberOfChannels,
         bitrate: 128_000
       });
-
-      var sampleRate = audioBuffer.sampleRate;
-      var numChannels = audioBuffer.numberOfChannels;
-      var totalAudioFrames = audioBuffer.length;
-      var chunkSize = 16384;
-      var maxPcmSamples = numChannels * chunkSize;
-      var pcmDataBuffer = new Float32Array(maxPcmSamples);
-
-      var channelDataList = [];
-      for (var c = 0; c < numChannels; c++) {
-        channelDataList.push(audioBuffer.getChannelData(c));
-      }
-
-      var statusLine = document.getElementById("statusLine");
-      if (statusLine) {
-        statusLine.textContent = "Encoding audio...";
-        statusLine.classList.remove("hidden");
-      }
-
-      for (var offset = 0; offset < totalAudioFrames; offset += chunkSize) {
-        while (audioEncoder.encodeQueueSize > 2) {
-          await new Promise(function (resolve) {
-            audioEncoder.addEventListener("dequeue", resolve, { once: true });
+      audioPromise = (async function () {
+        var sampleRate = audioBuffer.sampleRate;
+        var numChannels = audioBuffer.numberOfChannels;
+        var totalAudioFrames = audioBuffer.length;
+        var chunkSize = 16384;
+        var pcmDataBuffer = new Float32Array(numChannels * chunkSize);
+        var channelDataList = [];
+        for (var c = 0; c < numChannels; c++) channelDataList.push(audioBuffer.getChannelData(c));
+        for (var offset = 0; offset < totalAudioFrames; offset += chunkSize) {
+          while (audioEncoder.encodeQueueSize > 8) {
+            await new Promise(function (resolve) { audioEncoder.addEventListener("dequeue", resolve, { once: true }); });
+          }
+          var numFrames = Math.min(chunkSize, totalAudioFrames - offset);
+          var pcmData = (numFrames === chunkSize) ? pcmDataBuffer : pcmDataBuffer.subarray(0, numChannels * numFrames);
+          for (var ch = 0; ch < numChannels; ch++) pcmData.set(channelDataList[ch].subarray(offset, offset + numFrames), ch * numFrames);
+          var audioData = new AudioData({
+            format: 'f32-planar',
+            sampleRate: sampleRate,
+            numberOfFrames: numFrames,
+            numberOfChannels: numChannels,
+            timestamp: Math.round((offset / sampleRate) * 1_000_000),
+            data: pcmData
           });
+          audioEncoder.encode(audioData);
+          audioData.close();
         }
-
-        var numFrames = Math.min(chunkSize, totalAudioFrames - offset);
-        var pcmData = (numFrames === chunkSize)
-          ? pcmDataBuffer
-          : pcmDataBuffer.subarray(0, numChannels * numFrames);
-
-        for (var ch = 0; ch < numChannels; ch++) {
-          var channelData = channelDataList[ch];
-          pcmData.set(channelData.subarray(offset, offset + numFrames), ch * numFrames);
-        }
-
-        var timestampMicros = Math.round((offset / sampleRate) * 1_000_000);
-
-        var audioData = new AudioData({
-          format: 'f32-planar',
-          sampleRate: sampleRate,
-          numberOfFrames: numFrames,
-          numberOfChannels: numChannels,
-          timestamp: timestampMicros,
-          data: pcmData
-        });
-
-        audioEncoder.encode(audioData);
-        audioData.close();
-
-        var audioProgress = Math.min(20, Math.round(((offset + numFrames) / totalAudioFrames) * 20));
-        progressCallback(audioProgress);
-      }
+        await audioEncoder.flush();
+        audioEncoder.close();
+      })();
     }
 
     var exportSize = Math.min(width, height);
+    var lastYieldTime = performance.now();
 
     for (var i = 0; i < totalFrames; i++) {
-      while (videoEncoder.encodeQueueSize > 2) {
+      while (videoEncoder.encodeQueueSize > 10) {
         await new Promise(function (resolve) {
           videoEncoder.addEventListener("dequeue", resolve, { once: true });
         });
@@ -198,26 +188,26 @@
         duration: frameDurationMicros
       });
 
-      videoEncoder.encode(frame);
+      videoEncoder.encode(frame, { keyFrame: i % 120 === 0 });
       frame.close();
 
       if (i % 15 === 0) {
-        var progress = 20 + Math.min(80, Math.round((i / totalFrames) * 80));
+        var progress = Math.min(96, Math.round((i / Math.max(1, totalFrames)) * 96));
         progressCallback(progress);
-        await new Promise(function (resolve) { setTimeout(resolve, 0); });
+      }
+
+      if (performance.now() - lastYieldTime > 16) {
+        if (exportUtils && typeof exportUtils.yieldFast === 'function') {
+          await exportUtils.yieldFast();
+        }
+        lastYieldTime = performance.now();
       }
     }
 
-    progressCallback(100);
-
-    if (audioEncoder) {
-      await audioEncoder.flush();
-      audioEncoder.close();
-    }
-
-    await videoEncoder.flush();
+    await Promise.all([audioPromise, videoEncoder.flush()]);
     videoEncoder.close();
     muxer.finalize();
+    progressCallback(100);
 
     var buffer = muxer.target.buffer;
     return new Blob([buffer], { type: 'video/mp4' });

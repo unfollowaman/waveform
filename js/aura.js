@@ -96,6 +96,26 @@
       }
     }
 
+    // Offload heavy 2048-point FFT extraction to a Web Worker when available
+    if (window.WaveformExport && typeof window.WaveformExport.runFftWorker === 'function') {
+      try {
+        const wRes = await window.WaveformExport.runFftWorker('aura', mono, sampleRate, totalFrames, fps);
+        const wFrames = new Array(totalFrames);
+        for (let f = 0; f < totalFrames; f++) {
+          wFrames[f] = {
+            rms: wRes.rms[f],
+            bass: wRes.bass[f],
+            lowMid: wRes.lowMid[f],
+            mid: wRes.mid[f],
+            high: wRes.high[f]
+          };
+        }
+        return wFrames;
+      } catch (workerErr) {
+        // Fallback silently to local loop
+      }
+    }
+
     const fftSize = 2048;
     const re = new Float32Array(fftSize);
     const im = new Float32Array(fftSize);
@@ -1098,13 +1118,15 @@
     const mp4MuxerModule = await auraMp4MuxerPromise;
     const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
 
+    const exportUtils = window.WaveformExport;
     const exportW = width || 1080;
     const exportH = height || 1080;
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = exportW;
     exportCanvas.height = exportH;
-    const exportGl = createWebGLRenderer(exportCanvas, true);
-    const export2d = exportGl ? null : exportCanvas.getContext('2d');
+    // Disable preserveDrawingBuffer on dedicated export surface for faster GPU frame capture
+    const exportGl = createWebGLRenderer(exportCanvas, false);
+    const export2d = exportGl ? null : (exportCanvas.getContext('2d', { alpha: false, desynchronized: true }) || exportCanvas.getContext('2d'));
 
     const fps = 60;
     const frameDurationMicros = 1_000_000 / fps;
@@ -1124,25 +1146,33 @@
     let encoderAudioCodecString = null;
 
     if (audioBuffer) {
-      const aacCfg = {
-        codec: 'mp4a.40.2',
-        sampleRate: audioBuffer.sampleRate,
-        numberOfChannels: audioBuffer.numberOfChannels,
-        bitrate: 128_000
-      };
-      if (await isCodecSupported(aacCfg)) {
-        selectedAudioCodec = 'aac';
-        encoderAudioCodecString = 'mp4a.40.2';
+      if (exportUtils && typeof exportUtils.selectAudioCodec === 'function') {
+        const audioChoice = await exportUtils.selectAudioCodec(audioBuffer, false);
+        if (audioChoice) {
+          selectedAudioCodec = audioChoice.muxerCodec;
+          encoderAudioCodecString = audioChoice.encoderCodec;
+        }
       } else {
-        const opusCfg = {
-          codec: 'opus',
+        const aacCfg = {
+          codec: 'mp4a.40.2',
           sampleRate: audioBuffer.sampleRate,
           numberOfChannels: audioBuffer.numberOfChannels,
           bitrate: 128_000
         };
-        if (await isCodecSupported(opusCfg)) {
-          selectedAudioCodec = 'opus';
-          encoderAudioCodecString = 'opus';
+        if (await isCodecSupported(aacCfg)) {
+          selectedAudioCodec = 'aac';
+          encoderAudioCodecString = 'mp4a.40.2';
+        } else {
+          const opusCfg = {
+            codec: 'opus',
+            sampleRate: audioBuffer.sampleRate,
+            numberOfChannels: audioBuffer.numberOfChannels,
+            bitrate: 128_000
+          };
+          if (await isCodecSupported(opusCfg)) {
+            selectedAudioCodec = 'opus';
+            encoderAudioCodecString = 'opus';
+          }
         }
       }
     }
@@ -1162,85 +1192,73 @@
       error: function (e) { console.error('Aura VideoEncoder error:', e); }
     });
 
-    videoEncoder.configure({
+    const videoOpts = {
       codec: 'avc1.420034',
       width: exportW,
       height: exportH,
       bitrate: 10_000_000,
       framerate: fps
-    });
+    };
+    if (exportUtils && typeof exportUtils.configureFastVideoEncoder === 'function') {
+      await exportUtils.configureFastVideoEncoder(videoEncoder, videoOpts);
+    } else {
+      videoEncoder.configure(videoOpts);
+    }
 
-    let audioEncoder = null;
-    if (selectedAudioCodec && audioBuffer) {
-      audioEncoder = new AudioEncoder({
+    let audioPromise = Promise.resolve();
+    if (selectedAudioCodec && audioBuffer && exportUtils && typeof exportUtils.startConcurrentAudioEncode === 'function') {
+      audioPromise = exportUtils.startConcurrentAudioEncode(audioBuffer, encoderAudioCodecString, muxer, function (e) {
+        console.error('Aura AudioEncoder error:', e);
+      });
+    } else if (selectedAudioCodec && audioBuffer) {
+      const audioEncoder = new AudioEncoder({
         output: function (chunk, meta) { muxer.addAudioChunk(chunk, meta); },
         error: function (e) { console.error('Aura AudioEncoder error:', e); }
       });
-
       audioEncoder.configure({
         codec: encoderAudioCodecString,
         sampleRate: audioBuffer.sampleRate,
         numberOfChannels: audioBuffer.numberOfChannels,
         bitrate: 128_000
       });
-
-      const sampleRate = audioBuffer.sampleRate;
-      const numChannels = audioBuffer.numberOfChannels;
-      const totalAudioFrames = audioBuffer.length;
-      const chunkSize = 16384;
-      const pcmDataBuffer = new Float32Array(numChannels * chunkSize);
-      const channelDataList = [];
-      for (let c = 0; c < numChannels; c++) {
-        channelDataList.push(audioBuffer.getChannelData(c));
-      }
-
-      const statusLine = document.getElementById('statusLine');
-      if (statusLine) {
-        statusLine.textContent = 'Encoding audio...';
-        statusLine.classList.remove('hidden');
-      }
-
-      for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
-        while (audioEncoder.encodeQueueSize > 2) {
-          await new Promise(function (resolve) {
-            audioEncoder.addEventListener('dequeue', resolve, { once: true });
+      audioPromise = (async function () {
+        const sampleRate = audioBuffer.sampleRate;
+        const numChannels = audioBuffer.numberOfChannels;
+        const totalAudioFrames = audioBuffer.length;
+        const chunkSize = 16384;
+        const pcmDataBuffer = new Float32Array(numChannels * chunkSize);
+        const channelDataList = [];
+        for (let c = 0; c < numChannels; c++) channelDataList.push(audioBuffer.getChannelData(c));
+        for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
+          while (audioEncoder.encodeQueueSize > 8) {
+            await new Promise(function (resolve) { audioEncoder.addEventListener('dequeue', resolve, { once: true }); });
+          }
+          const numFrames = Math.min(chunkSize, totalAudioFrames - offset);
+          const pcmData = (numFrames === chunkSize) ? pcmDataBuffer : pcmDataBuffer.subarray(0, numChannels * numFrames);
+          for (let c = 0; c < numChannels; c++) pcmData.set(channelDataList[c].subarray(offset, offset + numFrames), c * numFrames);
+          const audioData = new AudioData({
+            format: 'f32-planar',
+            sampleRate: sampleRate,
+            numberOfFrames: numFrames,
+            numberOfChannels: numChannels,
+            timestamp: Math.round((offset / sampleRate) * 1_000_000),
+            data: pcmData
           });
+          audioEncoder.encode(audioData);
+          audioData.close();
         }
-        const numFrames = Math.min(chunkSize, totalAudioFrames - offset);
-        const pcmData = (numFrames === chunkSize)
-          ? pcmDataBuffer
-          : pcmDataBuffer.subarray(0, numChannels * numFrames);
-
-        for (let c = 0; c < numChannels; c++) {
-          pcmData.set(channelDataList[c].subarray(offset, offset + numFrames), c * numFrames);
-        }
-
-        const audioData = new AudioData({
-          format: 'f32-planar',
-          sampleRate: sampleRate,
-          numberOfFrames: numFrames,
-          numberOfChannels: numChannels,
-          timestamp: Math.round((offset / sampleRate) * 1_000_000),
-          data: pcmData
-        });
-        audioEncoder.encode(audioData);
-        audioData.close();
-
-        if (progressCallback) {
-          progressCallback(Math.min(20, Math.round(((offset + numFrames) / totalAudioFrames) * 20)));
-        }
-      }
+        await audioEncoder.flush();
+        audioEncoder.close();
+      })();
     }
-
-    const statusLineEl = document.getElementById('statusLine');
-    if (statusLineEl) statusLineEl.classList.add('hidden');
 
     const exportState = createAuraState();
     const dt = 1 / fps;
+    let lastYieldTime = performance.now();
 
     try {
       for (let i = 0; i < totalFrames; i++) {
-        while (videoEncoder.encodeQueueSize > 2) {
+        while (videoEncoder.encodeQueueSize > 10) {
           await new Promise(function (resolve) {
             videoEncoder.addEventListener('dequeue', resolve, { once: true });
           });
@@ -1260,23 +1278,25 @@
           timestamp: i * frameDurationMicros,
           duration: frameDurationMicros
         });
-        videoEncoder.encode(frame, { keyFrame: i % 60 === 0 });
+        videoEncoder.encode(frame, { keyFrame: i % 120 === 0 });
         frame.close();
 
         if (i % 15 === 0 && progressCallback) {
-          progressCallback(20 + Math.min(80, Math.round((i / totalFrames) * 80)));
-          await new Promise(function (resolve) { setTimeout(resolve, 0); });
+          progressCallback(Math.min(96, Math.round((i / Math.max(1, totalFrames)) * 96)));
+        }
+
+        if (performance.now() - lastYieldTime > 16) {
+          if (exportUtils && typeof exportUtils.yieldFast === 'function') {
+            await exportUtils.yieldFast();
+          }
+          lastYieldTime = performance.now();
         }
       }
 
-      if (progressCallback) progressCallback(100);
-      if (audioEncoder) {
-        await audioEncoder.flush();
-        audioEncoder.close();
-      }
-      await videoEncoder.flush();
+      await Promise.all([audioPromise, videoEncoder.flush()]);
       videoEncoder.close();
       muxer.finalize();
+      if (progressCallback) progressCallback(100);
     } finally {
       if (exportGl) exportGl.destroy();
     }
@@ -1304,9 +1324,13 @@
 
       if (progressContainer) progressContainer.classList.remove('hidden');
       if (downloadContainer) downloadContainer.classList.add('hidden');
-      if (statusLine) {
+
+      const alreadyCached = auraAnalysisCache.has(audioBuffer);
+      if (statusLine && !alreadyCached) {
         statusLine.textContent = 'Analyzing audio frequencies...';
         statusLine.classList.remove('hidden');
+      } else if (statusLine) {
+        statusLine.classList.add('hidden');
       }
 
       if (progressLabel) progressLabel.textContent = 'Creating video...';
@@ -1315,7 +1339,9 @@
       if (progressContainer) progressContainer.setAttribute('aria-valuenow', '0');
 
       try {
-        await new Promise(function (resolve) { setTimeout(resolve, 35); });
+        if (!alreadyCached) {
+          await new Promise(function (resolve) { setTimeout(resolve, 16); });
+        }
         const analysis = await analyzeAuraAudio(audioBuffer);
         if (statusLine) statusLine.classList.add('hidden');
 

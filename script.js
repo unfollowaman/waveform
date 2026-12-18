@@ -54,8 +54,9 @@ const downloadVideo = document.getElementById("downloadVideo");
 // Canvas contexts and configurations
 const ctxPreview = previewCanvas ? previewCanvas.getContext("2d") : null;
 
-// WeakMap cache for mixDownToMono results
+// WeakMap cache for mixDownToMono and analyzeAudio results
 const monoCache = new WeakMap();
+const linesAnalysisCache = new WeakMap();
 
 // Reusable rect object for drawBars to eliminate per-bar heap allocations
 const reusableBarRect = { x: 0, y: 0, width: 0, height: 0, radius: 0 };
@@ -444,6 +445,23 @@ function handleSelectedFile(file) {
       if (renderAuraBtnEl) setButtonDisabled(renderAuraBtnEl, false, "", "Create video");
 
       window.dispatchEvent(new CustomEvent("audioloaded", { detail: { audioBuffer: window.workingAudioBuffer } }));
+
+      // Idle pre-warm Lines audio envelope so Create Video starts immediately
+      const bufToWarm = window.workingAudioBuffer;
+      if (bufToWarm && !linesAnalysisCache.has(bufToWarm)) {
+        const warmTask = () => {
+          if (window.workingAudioBuffer === bufToWarm && !linesAnalysisCache.has(bufToWarm)) {
+            try {
+              analyzeAudio(bufToWarm);
+            } catch (err) { /* ignore background warm error */ }
+          }
+        };
+        if (typeof requestIdleCallback === "function") {
+          requestIdleCallback(warmTask, { timeout: 1200 });
+        } else {
+          setTimeout(warmTask, 120);
+        }
+      }
     }, (err) => {
       logError("Decode Audio Data Error: ", err);
       if (dropZone) {
@@ -468,6 +486,9 @@ function handleSelectedFile(file) {
 
 // Mix channels to mono and run robust Root Mean Square (RMS) frame extraction
 function analyzeAudio(audioBuffer) {
+  if (audioBuffer && linesAnalysisCache.has(audioBuffer)) {
+    return linesAnalysisCache.get(audioBuffer);
+  }
   const duration = audioBuffer.duration;
   const sampleRate = audioBuffer.sampleRate;
   const totalSamples = audioBuffer.length;
@@ -546,6 +567,9 @@ function analyzeAudio(audioBuffer) {
     smoothedFrames[f] = flatSmoothed.subarray(baseIdx, baseIdx + 48);
   }
 
+  if (audioBuffer) {
+    linesAnalysisCache.set(audioBuffer, smoothedFrames);
+  }
   return smoothedFrames;
 }
 
@@ -585,10 +609,12 @@ async function renderFormat(envelope, width, height, progressCallback, audioBuff
   const mp4MuxerModule = await mp4MuxerPromise;
   const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
 
+  const exportUtils = window.WaveformExport;
   const offscreenCanvas = document.createElement("canvas");
   offscreenCanvas.width = width;
   offscreenCanvas.height = height;
-  const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
+  const offscreenCtx = offscreenCanvas.getContext("2d", { alpha: false, desynchronized: true }) ||
+                       offscreenCanvas.getContext("2d");
 
   const fps = 60;
   const frameDurationMicros = 1_000_000 / fps;
@@ -608,30 +634,33 @@ async function renderFormat(envelope, width, height, progressCallback, audioBuff
   let encoderAudioCodecString = null; // 'mp4a.40.2' or 'opus'
 
   if (audioBuffer) {
-    // Check supported audio codecs (defaulting to AAC, fallback to Opus for headless/unsupported builds)
-    const aacConfig = {
-      codec: 'mp4a.40.2',
-      sampleRate: audioBuffer.sampleRate,
-      numberOfChannels: audioBuffer.numberOfChannels,
-      bitrate: 128_000
-    };
-
-    const aacSupported = await isAACSupported(aacConfig);
-
-    if (aacSupported) {
-      selectedAudioCodec = 'aac';
-      encoderAudioCodecString = 'mp4a.40.2';
+    if (exportUtils && typeof exportUtils.selectAudioCodec === 'function') {
+      const audioChoice = await exportUtils.selectAudioCodec(audioBuffer, false);
+      if (audioChoice) {
+        selectedAudioCodec = audioChoice.muxerCodec;
+        encoderAudioCodecString = audioChoice.encoderCodec;
+      }
     } else {
-      const opusConfig = {
-        codec: 'opus',
+      const aacConfig = {
+        codec: 'mp4a.40.2',
         sampleRate: audioBuffer.sampleRate,
         numberOfChannels: audioBuffer.numberOfChannels,
         bitrate: 128_000
       };
-      const opusSupported = await isOpusSupported(opusConfig);
-      if (opusSupported) {
-        selectedAudioCodec = 'opus';
-        encoderAudioCodecString = 'opus';
+      if (await isAACSupported(aacConfig)) {
+        selectedAudioCodec = 'aac';
+        encoderAudioCodecString = 'mp4a.40.2';
+      } else {
+        const opusConfig = {
+          codec: 'opus',
+          sampleRate: audioBuffer.sampleRate,
+          numberOfChannels: audioBuffer.numberOfChannels,
+          bitrate: 128_000
+        };
+        if (await isOpusSupported(opusConfig)) {
+          selectedAudioCodec = 'opus';
+          encoderAudioCodecString = 'opus';
+        }
       }
     }
   }
@@ -644,128 +673,108 @@ async function renderFormat(envelope, width, height, progressCallback, audioBuff
     };
   }
 
-  let muxer = new Mp4Muxer.Muxer(muxerOptions);
+  const muxer = new Mp4Muxer.Muxer(muxerOptions);
 
-  let videoEncoder = new VideoEncoder({
+  const videoEncoder = new VideoEncoder({
     output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
     error: e => logError("VideoEncoder error:", e)
   });
 
-  const videoConfig = {
+  const videoOpts = {
     codec: 'avc1.420034', // Baseline profile, level 5.2 to support 1280x720 and 720x1280
     width: width,
     height: height,
     bitrate: 8_000_000,
-    framerate: fps,
+    framerate: fps
   };
-  videoEncoder.configure(videoConfig);
+  if (exportUtils && typeof exportUtils.configureFastVideoEncoder === 'function') {
+    await exportUtils.configureFastVideoEncoder(videoEncoder, videoOpts);
+  } else {
+    videoEncoder.configure(videoOpts);
+  }
 
-  let audioEncoder = null;
-  if (selectedAudioCodec) {
-    audioEncoder = new AudioEncoder({
+  // Run audio encoding concurrently with video rendering loop
+  let audioPromise = Promise.resolve();
+  if (selectedAudioCodec && audioBuffer && exportUtils && typeof exportUtils.startConcurrentAudioEncode === 'function') {
+    audioPromise = exportUtils.startConcurrentAudioEncode(audioBuffer, encoderAudioCodecString, muxer, (e) => logError("AudioEncoder error:", e));
+  } else if (selectedAudioCodec && audioBuffer) {
+    const audioEncoder = new AudioEncoder({
       output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
       error: e => logError("AudioEncoder error:", e)
     });
-
     audioEncoder.configure({
       codec: encoderAudioCodecString,
       sampleRate: audioBuffer.sampleRate,
       numberOfChannels: audioBuffer.numberOfChannels,
       bitrate: 128_000
     });
-
-    // Encode audio chunks from workingAudioBuffer
-    const sampleRate = audioBuffer.sampleRate;
-    const numChannels = audioBuffer.numberOfChannels;
-    const totalAudioFrames = audioBuffer.length;
-    const chunkSize = 16384; // 16384 samples per AudioData object to prevent backpressure thrashing
-    const maxPcmSamples = numChannels * chunkSize;
-    const pcmDataBuffer = new Float32Array(maxPcmSamples);
-
-    // Performance optimization: Pre-retrieve channel data Float32Array views outside chunk loop
-    // to avoid hundreds of redundant C++ Web Audio API getChannelData calls during video export.
-    const channelDataList = [];
-    for (let c = 0; c < numChannels; c++) {
-      channelDataList.push(audioBuffer.getChannelData(c));
-    }
-
-    statusLine.textContent = "Encoding audio...";
-    statusLine.classList.remove("hidden");
-
-    for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
-      while (audioEncoder.encodeQueueSize > 2) {
-        await new Promise(resolve => {
-          audioEncoder.addEventListener("dequeue", resolve, { once: true });
+    audioPromise = (async () => {
+      const sampleRate = audioBuffer.sampleRate;
+      const numChannels = audioBuffer.numberOfChannels;
+      const totalAudioFrames = audioBuffer.length;
+      const chunkSize = 16384;
+      const pcmDataBuffer = new Float32Array(numChannels * chunkSize);
+      const channelDataList = [];
+      for (let c = 0; c < numChannels; c++) channelDataList.push(audioBuffer.getChannelData(c));
+      for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
+        while (audioEncoder.encodeQueueSize > 8) {
+          await new Promise(resolve => audioEncoder.addEventListener("dequeue", resolve, { once: true }));
+        }
+        const numFrames = Math.min(chunkSize, totalAudioFrames - offset);
+        const pcmData = (numFrames === chunkSize) ? pcmDataBuffer : pcmDataBuffer.subarray(0, numChannels * numFrames);
+        for (let c = 0; c < numChannels; c++) pcmData.set(channelDataList[c].subarray(offset, offset + numFrames), c * numFrames);
+        const audioData = new AudioData({
+          format: 'f32-planar',
+          sampleRate,
+          numberOfFrames: numFrames,
+          numberOfChannels: numChannels,
+          timestamp: Math.round((offset / sampleRate) * 1_000_000),
+          data: pcmData
         });
+        audioEncoder.encode(audioData);
+        audioData.close();
       }
-
-      const numFrames = Math.min(chunkSize, totalAudioFrames - offset);
-      const pcmData = (numFrames === chunkSize)
-        ? pcmDataBuffer
-        : pcmDataBuffer.subarray(0, numChannels * numFrames);
-
-      for (let c = 0; c < numChannels; c++) {
-        const channelData = channelDataList[c];
-        pcmData.set(channelData.subarray(offset, offset + numFrames), c * numFrames);
-      }
-
-      const timestampMicros = Math.round((offset / sampleRate) * 1_000_000);
-
-      const audioData = new AudioData({
-        format: 'f32-planar',
-        sampleRate: sampleRate,
-        numberOfFrames: numFrames,
-        numberOfChannels: numChannels,
-        timestamp: timestampMicros,
-        data: pcmData
-      });
-
-      audioEncoder.encode(audioData);
-      audioData.close();
-
-      const audioProgress = Math.min(20, Math.round(((offset + numFrames) / totalAudioFrames) * 20));
-      progressCallback(audioProgress);
-    }
+      await audioEncoder.flush();
+      audioEncoder.close();
+    })();
   }
 
-  statusLine.classList.add("hidden");
+  let lastYieldTime = performance.now();
 
   for (let i = 0; i < totalFrames; i++) {
-    // Backpressure handling: wait if queue is too large
-    while (videoEncoder.encodeQueueSize > 2) {
+    while (videoEncoder.encodeQueueSize > 10) {
       await new Promise(resolve => {
         videoEncoder.addEventListener("dequeue", resolve, { once: true });
       });
     }
 
-    // Render frame on offscreen context
     drawBars(offscreenCtx, envelope[i], width, height);
 
-    // Create VideoFrame and encode
     const frame = new VideoFrame(offscreenCanvas, {
       timestamp: i * frameDurationMicros,
       duration: frameDurationMicros
     });
 
-    videoEncoder.encode(frame);
+    videoEncoder.encode(frame, { keyFrame: i % 120 === 0 });
     frame.close();
 
-    if (i % 30 === 0) { // Update progress UI without blocking CPU forever
-      const progress = 20 + Math.min(80, Math.round((i / totalFrames) * 80));
+    if (i % 15 === 0) {
+      const progress = Math.min(96, Math.round((i / Math.max(1, totalFrames)) * 96));
       progressCallback(progress);
+    }
+
+    if (performance.now() - lastYieldTime > 16) {
+      if (exportUtils && typeof exportUtils.yieldFast === 'function') {
+        await exportUtils.yieldFast();
+      }
+      lastYieldTime = performance.now();
     }
   }
 
-  progressCallback(100);
-
-  if (audioEncoder) {
-    await audioEncoder.flush();
-    audioEncoder.close();
-  }
-
-  await videoEncoder.flush();
+  await Promise.all([audioPromise, videoEncoder.flush()]);
   videoEncoder.close();
   muxer.finalize();
+  progressCallback(100);
 
   const buffer = muxer.target.buffer;
   return new Blob([buffer], { type: 'video/mp4' });
@@ -815,13 +824,14 @@ if (renderBtn) renderBtn.addEventListener("click", async () => {
   try {
     const duration = window.workingAudioBuffer.duration;
 
-    // Step 1: Run analytical audio decoder
-    if (statusLine) {
-      statusLine.textContent = "Analyzing audio frequencies...";
-      statusLine.classList.remove("hidden");
+    // Step 1: Run analytical audio decoder (instant when pre-warmed)
+    if (!linesAnalysisCache.has(window.workingAudioBuffer)) {
+      if (statusLine) {
+        statusLine.textContent = "Analyzing audio frequencies...";
+        statusLine.classList.remove("hidden");
+      }
+      await new Promise(r => setTimeout(r, 16));
     }
-
-    await new Promise(r => setTimeout(r, 50));
     frameEnvelopeArray = analyzeAudio(window.workingAudioBuffer);
 
     const fileExtension = ".mp4";
@@ -1016,9 +1026,26 @@ if (downloadVideo) {
         const styleName = getSelectedStyleInfo();
         const checked = document.querySelector('input[name="style-choice"]:checked');
         const val = checked ? checked.value : "lines";
-        const formatExt = val === "flower" ? "WebM" : "MP4";
+        const flowerExt = window.__waveformFlowerExt || "WebM";
+        const formatExt = val === "flower" ? flowerExt : "MP4";
         renderNote.textContent = `${styleName}, saved as ${formatExt}.`;
       }
+    }
+
+    // Async capability probe so Flower shows accurate MP4 vs WebM container label
+    if (typeof window.__waveformFlowerExt === "undefined" && typeof VideoEncoder !== "undefined" && typeof VideoEncoder.isConfigSupported === "function") {
+      VideoEncoder.isConfigSupported({
+        codec: "avc1.420034",
+        width: 1080,
+        height: 1080,
+        bitrate: 10_000_000,
+        framerate: 60
+      }).then((res) => {
+        window.__waveformFlowerExt = (res && res.supported) ? "MP4" : "WebM";
+        updateHelperNote();
+      }).catch(() => {
+        window.__waveformFlowerExt = "WebM";
+      });
     }
 
     let pendingFile = null;

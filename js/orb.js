@@ -5,6 +5,12 @@
   let POINT_COUNT = 2400; // Default 2400 points on Fibonacci sphere
   const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
+  // Precomputed RGBA fillStyle LUT to eliminate 2400 template string allocations per frame
+  const ALPHA_STYLE_LUT = new Array(1001);
+  for (let a = 0; a <= 1000; a++) {
+    ALPHA_STYLE_LUT[a] = `rgba(255, 255, 255, ${(a / 1000).toFixed(3)})`;
+  }
+
   function generateFibonacciSphere(count) {
     const points = new Array(count);
     for (let i = 0; i < count; i++) {
@@ -96,7 +102,9 @@
     const samplesPerFrame = sampleRate / fps;
 
     let mono;
-    if (audioBuffer.numberOfChannels === 1) {
+    if (typeof window.mixDownToMono === 'function') {
+      mono = window.mixDownToMono(audioBuffer);
+    } else if (audioBuffer.numberOfChannels === 1) {
       mono = audioBuffer.getChannelData(0);
     } else {
       mono = new Float32Array(totalSamples);
@@ -104,6 +112,25 @@
       const c1 = audioBuffer.getChannelData(1);
       for (let i = 0; i < totalSamples; i++) {
         mono[i] = (c0[i] + c1[i]) * 0.5;
+      }
+    }
+
+    // Offload heavy 2048-point FFT extraction to a Web Worker when available
+    if (window.WaveformExport && typeof window.WaveformExport.runFftWorker === 'function') {
+      try {
+        const wRes = await window.WaveformExport.runFftWorker('orb', mono, sampleRate, totalFrames, fps);
+        const wMetrics = new Array(totalFrames);
+        for (let f = 0; f < totalFrames; f++) {
+          wMetrics[f] = {
+            amplitude: wRes.amp[f],
+            bass: wRes.bass[f],
+            mid: wRes.mid[f],
+            treble: wRes.treble[f]
+          };
+        }
+        return wMetrics;
+      } catch (workerErr) {
+        // Fallback silently to local loop
       }
     }
 
@@ -354,8 +381,9 @@
 
       const dotRadius = (1.2 + depth * 2.4) * scaleRatio;
       const alpha = 0.25 + 0.75 * depth;
+      const lutIdx = Math.min(1000, Math.max(0, Math.round(alpha * 1000)));
 
-      ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+      ctx.fillStyle = ALPHA_STYLE_LUT[lutIdx];
       ctx.beginPath();
       ctx.arc(sx, sy, dotRadius, 0, Math.PI * 2);
       ctx.fill();
@@ -622,10 +650,12 @@
     const mp4MuxerModule = await orbMp4MuxerPromise;
     const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
 
+    const exportUtils = window.WaveformExport;
     const exportCanvas = document.createElement("canvas");
     exportCanvas.width = 1080;
     exportCanvas.height = 1080;
-    const exportCtx = exportCanvas.getContext("2d");
+    const exportCtx = exportCanvas.getContext("2d", { alpha: false, desynchronized: true }) ||
+                      exportCanvas.getContext("2d");
 
     const fps = 60;
     const frameDurationMicros = 1_000_000 / fps;
@@ -649,19 +679,25 @@
       error: (e) => console.error("Orb VideoEncoder error:", e)
     });
 
-    videoEncoder.configure({
+    const videoOpts = {
       codec: 'avc1.420034',
       width: 1080,
       height: 1080,
       bitrate: 8_000_000,
       framerate: fps
-    });
+    };
+    if (exportUtils && typeof exportUtils.configureFastVideoEncoder === 'function') {
+      await exportUtils.configureFastVideoEncoder(videoEncoder, videoOpts);
+    } else {
+      videoEncoder.configure(videoOpts);
+    }
 
     let accumulatedRotY = 0;
     let lerpedScale = 1.0;
+    let lastYieldTime = performance.now();
 
     for (let i = 0; i < totalFrames; i++) {
-      while (videoEncoder.encodeQueueSize > 2) {
+      while (videoEncoder.encodeQueueSize > 10) {
         await new Promise((resolve) => {
           videoEncoder.addEventListener("dequeue", resolve, { once: true });
         });
@@ -701,13 +737,19 @@
         duration: frameDurationMicros
       });
 
-      videoEncoder.encode(frame, { keyFrame: i % 60 === 0 });
+      videoEncoder.encode(frame, { keyFrame: i % 120 === 0 });
       frame.close();
 
       if (i % 15 === 0) {
-        const progress = Math.min(100, Math.round((i / totalFrames) * 100));
+        const progress = Math.min(96, Math.round((i / Math.max(1, totalFrames)) * 96));
         if (progressCallback) progressCallback(progress);
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+
+      if (performance.now() - lastYieldTime > 16) {
+        if (exportUtils && typeof exportUtils.yieldFast === 'function') {
+          await exportUtils.yieldFast();
+        }
+        lastYieldTime = performance.now();
       }
     }
 
