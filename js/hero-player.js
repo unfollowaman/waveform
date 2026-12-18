@@ -49,9 +49,15 @@
     return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
   }
 
+  function updateAmbientState() {
+    if (!waveformEl) return;
+    waveformEl.classList.toggle("is-ambient", !activeBuffer && !isPlaying);
+  }
+
   function renderWaveformDOM(bars, progressRatio) {
     if (!waveformEl) return;
-    if (waveformEl.children.length !== bars.length) {
+    const isFresh = waveformEl.children.length !== bars.length;
+    if (isFresh) {
       waveformEl.innerHTML = "";
       for (let i = 0; i < bars.length; i++) {
         const bar = document.createElement("span");
@@ -70,6 +76,20 @@
       const h = Math.round(minPx + amp * (maxPx - minPx));
       bar.style.height = h + "px";
 
+      if (isFresh || !activeBuffer) {
+        const maxScale = Math.min(1.65, maxPx / h);
+        const low = h > 10 ? 0.42 : 0.65;
+        const mid = Math.min(maxScale, 0.78 + ((i * 37) % 29) / 100);
+        const high = Math.min(maxScale, h > 16 ? 1.0 : 1.0 + (1 - amp) * 0.62);
+        const dur = (1.15 + ((i * 19) % 13) * 0.06).toFixed(2) + "s";
+        const delay = (-((i * 0.14) % 1.8)).toFixed(2) + "s";
+        bar.style.setProperty("--wave-low", low.toFixed(2));
+        bar.style.setProperty("--wave-mid", mid.toFixed(2));
+        bar.style.setProperty("--wave-high", high.toFixed(2));
+        bar.style.setProperty("--wave-dur", dur);
+        bar.style.setProperty("--wave-delay", delay);
+      }
+
       const barPos = (i + 0.5) / bars.length;
       if (clampedRatio > 0 && barPos <= clampedRatio) {
         bar.classList.add("is-played");
@@ -77,6 +97,8 @@
         bar.classList.remove("is-played");
       }
     }
+
+    updateAmbientState();
   }
 
   function computeBarsFromBuffer(audioBuffer) {

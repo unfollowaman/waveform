@@ -457,6 +457,24 @@ body {
   background-color: #211f1d;
 }
 
+.hero-wave-bars.is-ambient .hero-wave-bar {
+  transform-origin: center center;
+  animation: hero-wave-pulse var(--wave-dur, 1.45s) ease-in-out var(--wave-delay, 0s) infinite alternate;
+  will-change: transform;
+}
+
+@keyframes hero-wave-pulse {
+  0% {
+    transform: scaleY(var(--wave-low, 0.55));
+  }
+  50% {
+    transform: scaleY(var(--wave-mid, 0.92));
+  }
+  100% {
+    transform: scaleY(var(--wave-high, 1));
+  }
+}
+
 /* --------------------------------------------------------------------------
    WORKFLOW VERTICAL STACK
    -------------------------------------------------------------------------- */
