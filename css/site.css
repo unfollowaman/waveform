@@ -497,6 +497,11 @@ body {
   will-change: transform, opacity;
 }
 
+.hero-play-btn[aria-pressed="true"]::after {
+  animation: none;
+  opacity: 0;
+}
+
 @keyframes hero-play-shine {
   0% {
     opacity: 0;
