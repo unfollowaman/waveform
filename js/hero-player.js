@@ -9,6 +9,9 @@
 (function () {
   "use strict";
 
+  const HERO_AUDIO_URL = "public/assets/aistudio/hero_section_voice_note_dfc83af3.mp3";
+  const HERO_AUDIO_DURATION = 63;
+
   const BAR_COUNT = 37;
   // Calibrated default waveform shape matching the Waveform reference composition
   const DEFAULT_BARS = [
@@ -34,6 +37,10 @@
   let rafId = null;
   let activeBuffer = null;
 
+  let sampleAudio = null;
+  let samplePlaying = false;
+  let sampleRafId = null;
+
   const playBtn = document.getElementById("heroPlayBtn");
   const playIcon = document.getElementById("heroPlayIcon");
   const pauseIcon = document.getElementById("heroPauseIcon");
@@ -51,7 +58,8 @@
 
   function updateAmbientState() {
     if (!waveformEl) return;
-    waveformEl.classList.toggle("is-ambient", !activeBuffer && !isPlaying);
+    const hasSampleProgress = !!(sampleAudio && sampleAudio.currentTime > 0);
+    waveformEl.classList.toggle("is-ambient", !activeBuffer && !isPlaying && !samplePlaying && !hasSampleProgress);
   }
 
   function renderWaveformDOM(bars, progressRatio) {
@@ -207,7 +215,7 @@
       pauseOffset = 0;
     }
 
-    const duration = activeBuffer ? activeBuffer.duration : 24;
+    const duration = activeBuffer ? activeBuffer.duration : HERO_AUDIO_DURATION;
     const ratio = activeBuffer && duration > 0 ? pauseOffset / duration : 0;
     if (timeCurrentEl) timeCurrentEl.textContent = formatMMSS(pauseOffset);
     renderWaveformDOM(currentBars, ratio);
@@ -289,31 +297,163 @@
     stopPlayback(false);
   }
 
+  function getSampleDuration() {
+    if (sampleAudio && isFinite(sampleAudio.duration) && sampleAudio.duration > 0) {
+      return sampleAudio.duration;
+    }
+    return HERO_AUDIO_DURATION;
+  }
+
+  function tickSamplePlayback() {
+    if (!sampleAudio || !samplePlaying) return;
+    const dur = getSampleDuration();
+    const cur = Math.min(dur, sampleAudio.currentTime || 0);
+    const ratio = dur > 0 ? cur / dur : 0;
+    if (timeCurrentEl) timeCurrentEl.textContent = formatMMSS(cur);
+    renderWaveformDOM(currentBars, ratio);
+    sampleRafId = requestAnimationFrame(tickSamplePlayback);
+  }
+
+  function stopSamplePlayback(resetPosition) {
+    samplePlaying = false;
+    if (sampleRafId) {
+      cancelAnimationFrame(sampleRafId);
+      sampleRafId = null;
+    }
+    if (sampleAudio) {
+      try {
+        sampleAudio.pause();
+      } catch (e) {
+        // Ignore pause error
+      }
+      if (resetPosition) {
+        try {
+          sampleAudio.currentTime = 0;
+        } catch (e) {
+          // Ignore seek before metadata
+        }
+      }
+    }
+    if (!activeBuffer) {
+      const pos = sampleAudio && !resetPosition ? sampleAudio.currentTime || 0 : 0;
+      const dur = getSampleDuration();
+      if (timeCurrentEl) timeCurrentEl.textContent = formatMMSS(pos);
+      if (timeTotalEl) timeTotalEl.textContent = formatMMSS(dur);
+      renderWaveformDOM(currentBars, dur > 0 ? pos / dur : 0);
+      setPlayButtonVisual(false);
+    }
+  }
+
+  function ensureSampleAudio() {
+    if (sampleAudio) return sampleAudio;
+    // Lazily create HTMLAudioElement only on user gesture; browser streams via HTTP Range chunks (206)
+    const audio = new Audio();
+    audio.preload = "none";
+    audio.src = HERO_AUDIO_URL;
+
+    audio.addEventListener("loadedmetadata", () => {
+      if (!activeBuffer && isFinite(audio.duration) && audio.duration > 0 && timeTotalEl) {
+        timeTotalEl.textContent = formatMMSS(audio.duration);
+      }
+    });
+
+    audio.addEventListener("play", () => {
+      if (activeBuffer) {
+        audio.pause();
+        return;
+      }
+      samplePlaying = true;
+      setPlayButtonVisual(true);
+      updateAmbientState();
+      if (sampleRafId) cancelAnimationFrame(sampleRafId);
+      tickSamplePlayback();
+    });
+
+    audio.addEventListener("pause", () => {
+      if (audio.ended) return;
+      samplePlaying = false;
+      if (sampleRafId) {
+        cancelAnimationFrame(sampleRafId);
+        sampleRafId = null;
+      }
+      if (!activeBuffer) {
+        const dur = getSampleDuration();
+        const cur = Math.min(dur, audio.currentTime || 0);
+        if (timeCurrentEl) timeCurrentEl.textContent = formatMMSS(cur);
+        renderWaveformDOM(currentBars, dur > 0 ? cur / dur : 0);
+        setPlayButtonVisual(false);
+      }
+    });
+
+    audio.addEventListener("ended", () => {
+      stopSamplePlayback(true);
+    });
+
+    audio.addEventListener("error", () => {
+      stopSamplePlayback(true);
+    });
+
+    sampleAudio = audio;
+    return audio;
+  }
+
+  function toggleSamplePlayback() {
+    const audio = ensureSampleAudio();
+    if (samplePlaying || !audio.paused) {
+      audio.pause();
+      return;
+    }
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        stopSamplePlayback(false);
+      });
+    }
+  }
+
   if (playBtn) {
     playBtn.addEventListener("click", () => {
-      if (isPlaying) {
-        pausePlayback();
+      if (window.workingAudioBuffer) {
+        if (isPlaying) {
+          pausePlayback();
+        } else {
+          startPlayback();
+        }
       } else {
-        startPlayback();
+        toggleSamplePlayback();
       }
     });
   }
 
   if (waveformEl) {
     waveformEl.addEventListener("click", (e) => {
-      if (!window.workingAudioBuffer) return;
       const rect = waveformEl.getBoundingClientRect();
       if (rect.width <= 0) return;
       const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      const wasPlaying = isPlaying;
-      stopPlayback(false);
-      pauseOffset = frac * window.workingAudioBuffer.duration;
-      if (timeCurrentEl) timeCurrentEl.textContent = formatMMSS(pauseOffset);
-      renderWaveformDOM(currentBars, frac);
-      window.dispatchEvent(new CustomEvent("waveformseek", { detail: { currentTime: pauseOffset } }));
-      if (wasPlaying) {
-        startPlayback();
+
+      if (window.workingAudioBuffer) {
+        const wasPlaying = isPlaying;
+        stopPlayback(false);
+        pauseOffset = frac * window.workingAudioBuffer.duration;
+        if (timeCurrentEl) timeCurrentEl.textContent = formatMMSS(pauseOffset);
+        renderWaveformDOM(currentBars, frac);
+        window.dispatchEvent(new CustomEvent("waveformseek", { detail: { currentTime: pauseOffset } }));
+        if (wasPlaying) {
+          startPlayback();
+        }
+        return;
       }
+
+      if (!sampleAudio) return;
+      const dur = getSampleDuration();
+      const targetTime = frac * dur;
+      try {
+        sampleAudio.currentTime = targetTime;
+      } catch (err) {
+        // Ignore seek before metadata ready
+      }
+      if (timeCurrentEl) timeCurrentEl.textContent = formatMMSS(targetTime);
+      renderWaveformDOM(currentBars, frac);
     });
   }
 
@@ -321,17 +461,20 @@
     let currentTime = pauseOffset;
     if (isPlaying && audioCtx && activeBuffer) {
       currentTime = Math.min(activeBuffer.duration, pauseOffset + (audioCtx.currentTime - playStartTime));
+    } else if (!activeBuffer && sampleAudio) {
+      currentTime = sampleAudio.currentTime || 0;
     }
     return {
-      isPlaying: isPlaying,
+      isPlaying: isPlaying || samplePlaying,
       currentTime: currentTime,
-      duration: activeBuffer ? activeBuffer.duration : 0,
+      duration: activeBuffer ? activeBuffer.duration : getSampleDuration(),
       analyserNode: analyserNode,
       hasBuffer: !!window.workingAudioBuffer
     };
   };
 
   window.addEventListener("audioloaded", (e) => {
+    stopSamplePlayback(true);
     stopPlayback(true);
     const buf = (e && e.detail && e.detail.audioBuffer) || window.workingAudioBuffer;
     activeBuffer = buf || null;
@@ -343,8 +486,8 @@
     }
   });
 
-  // Initial decorative waveform state matching the reference hero bar
+  // Initial decorative waveform state matching the hero voice note (zero audio fetched until Play)
   renderWaveformDOM(currentBars, 0);
   if (timeCurrentEl) timeCurrentEl.textContent = "00:00";
-  if (timeTotalEl) timeTotalEl.textContent = "00:24";
+  if (timeTotalEl) timeTotalEl.textContent = formatMMSS(HERO_AUDIO_DURATION);
 })();
