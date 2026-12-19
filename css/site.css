@@ -454,6 +454,8 @@ body {
 }
 
 .hero-play-btn {
+  position: relative;
+  overflow: hidden;
   appearance: none;
   flex-shrink: 0;
   width: 36px;
@@ -471,6 +473,51 @@ body {
     0 2px 6px rgba(102, 81, 63, 0.32),
     inset 0 1px 0 rgba(255, 250, 240, 0.28);
   transition: transform 140ms ease, filter 140ms ease;
+}
+
+.hero-play-btn::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    45deg,
+    transparent 37%,
+    rgba(255, 248, 232, 0.2) 44%,
+    rgba(255, 253, 246, 0.72) 50%,
+    rgba(255, 248, 232, 0.2) 56%,
+    transparent 63%
+  );
+  transform: translate3d(-32%, 32%, 0);
+  animation: hero-play-shine 3s infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes hero-play-shine {
+  0% {
+    opacity: 0;
+    transform: translate3d(-32%, 32%, 0);
+    animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1);
+  }
+  4% {
+    opacity: 1;
+  }
+  32.67% {
+    opacity: 1;
+  }
+  36.67% {
+    opacity: 0;
+    transform: translate3d(32%, -32%, 0);
+    animation-timing-function: linear;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(32%, -32%, 0);
+  }
 }
 
 .hero-play-btn:hover {
@@ -1174,6 +1221,45 @@ body {
   line-height: 1.2;
   color: #3a322c;
   white-space: nowrap;
+}
+
+.footer-handle {
+  display: inline-block;
+  padding-right: 0.1em;
+  color: #3a322c;
+  background-image: linear-gradient(
+    45deg,
+    #3a322c 0%,
+    #3a322c 38%,
+    #8f6224 44%,
+    #c98d2b 48.5%,
+    #e8b849 50%,
+    #c98d2b 51.5%,
+    #8f6224 56%,
+    #3a322c 62%,
+    #3a322c 100%
+  );
+  background-size: 320% 320%;
+  background-repeat: no-repeat;
+  background-position: 0% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: footer-handle-shine 3s infinite;
+}
+
+@keyframes footer-handle-shine {
+  0% {
+    background-position: 100% 0%;
+    animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1);
+  }
+  36.67% {
+    background-position: 0% 100%;
+    animation-timing-function: linear;
+  }
+  100% {
+    background-position: 0% 100%;
+  }
 }
 
 /* --------------------------------------------------------------------------
