@@ -771,12 +771,17 @@ async function renderAndExportFlowerVideo() {
         imageBitmap = null;
 
         const isMp4Result = workerResult.ext === 'MP4';
-        const url = URL.createObjectURL(workerResult.blob);
         window.__waveformFlowerExt = isMp4Result ? 'MP4' : 'WebM';
         if (flowerDownloadVideo) {
-          flowerDownloadVideo.href = url;
-          flowerDownloadVideo.download = isMp4Result ? 'flower-1x1.mp4' : 'flower-1x1.webm';
-          flowerDownloadVideo.textContent = isMp4Result ? 'Download MP4' : 'Download WebM';
+          const targetName = isMp4Result ? 'flower-1x1.mp4' : 'flower-1x1.webm';
+          const targetLabel = isMp4Result ? 'Download MP4' : 'Download WebM';
+          if (window.WaveformExport && typeof window.WaveformExport.setDownloadBlobUrl === 'function') {
+            window.WaveformExport.setDownloadBlobUrl(flowerDownloadVideo, workerResult.blob, targetName, targetLabel);
+          } else {
+            flowerDownloadVideo.href = URL.createObjectURL(workerResult.blob);
+            flowerDownloadVideo.download = targetName;
+            flowerDownloadVideo.textContent = targetLabel;
+          }
         }
 
         if (flowerProgressContainer) flowerProgressContainer.classList.add("hidden");
@@ -999,13 +1004,18 @@ async function renderAndExportFlowerVideo() {
 
     const buffer = muxer.target.buffer;
     const blob = new Blob([buffer], { type: useMp4 ? 'video/mp4' : 'video/webm' });
-    const url = URL.createObjectURL(blob);
 
     window.__waveformFlowerExt = useMp4 ? 'MP4' : 'WebM';
     if (flowerDownloadVideo) {
-      flowerDownloadVideo.href = url;
-      flowerDownloadVideo.download = useMp4 ? 'flower-1x1.mp4' : 'flower-1x1.webm';
-      flowerDownloadVideo.textContent = useMp4 ? 'Download MP4' : 'Download WebM';
+      const targetName = useMp4 ? 'flower-1x1.mp4' : 'flower-1x1.webm';
+      const targetLabel = useMp4 ? 'Download MP4' : 'Download WebM';
+      if (window.WaveformExport && typeof window.WaveformExport.setDownloadBlobUrl === 'function') {
+        window.WaveformExport.setDownloadBlobUrl(flowerDownloadVideo, blob, targetName, targetLabel);
+      } else {
+        flowerDownloadVideo.href = URL.createObjectURL(blob);
+        flowerDownloadVideo.download = targetName;
+        flowerDownloadVideo.textContent = targetLabel;
+      }
     }
 
     if (flowerProgressContainer) flowerProgressContainer.classList.add("hidden");

@@ -73,7 +73,9 @@
     }
     loadedModules[key] = cb ? [cb] : [];
     var s = document.createElement('script');
-    s.src = useMinAssets ? minSrc : devSrc;
+    var baseSrc = useMinAssets ? minSrc : devSrc;
+    var ver = window.__WF_ASSET_V && window.__WF_ASSET_V[baseSrc];
+    s.src = ver ? (baseSrc + '?v=' + encodeURIComponent(ver)) : baseSrc;
     s.defer = true;
     s.onload = function () {
       var queue = loadedModules[key];
@@ -393,7 +395,6 @@
     }
 
     if (style === 'orb' && typeof window.drawOrbFrame !== 'function') {
-      ensureLazyScript('orb-export', 'js/orb-export.js', 'js/orb-export.min.js');
       ensureLazyScript('orb', 'js/orb.js', 'js/orb.min.js', function () {
         window.dispatchEvent(new CustomEvent('stylechange', { detail: { style: 'orb' } }));
       });
@@ -467,7 +468,6 @@
     } else if (style === 'orb') {
       card.addEventListener('pointerenter', function () {
         if (typeof window.drawOrbFrame !== 'function') {
-          ensureLazyScript('orb-export', 'js/orb-export.js', 'js/orb-export.min.js');
           ensureLazyScript('orb', 'js/orb.js', 'js/orb.min.js');
         }
       }, { once: true });

@@ -7,6 +7,14 @@
    four visualizers: lines, flower, orb, and aura.
    ========================================================================== */
 
+import {
+  clamp01,
+  lerp,
+  configureFastVideoEncoder,
+  selectAudioCodec,
+  startConcurrentAudioEncode
+} from './export-core.js';
+
 let mp4MuxerModulePromise = null;
 let webmMuxerModulePromise = null;
 
@@ -28,143 +36,6 @@ async function loadWebMMuxer() {
   }
   const mod = await webmMuxerModulePromise;
   return mod.WebMMuxer || mod.default;
-}
-
-function clamp01(v) {
-  return v < 0 ? 0 : (v > 1 ? 1 : v);
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-async function configureFastVideoEncoder(videoEncoder, opts) {
-  const base = {
-    codec: opts.codec || 'avc1.420034',
-    width: opts.width,
-    height: opts.height,
-    bitrate: opts.bitrate || 8_000_000,
-    framerate: opts.framerate || 60
-  };
-
-  const candidates = [
-    Object.assign({}, base, { hardwareAcceleration: 'prefer-hardware', latencyMode: 'quality' }),
-    Object.assign({}, base, { hardwareAcceleration: 'prefer-hardware' }),
-    Object.assign({}, base, { latencyMode: 'quality' }),
-    base
-  ];
-
-  if (typeof VideoEncoder !== 'undefined' && typeof VideoEncoder.isConfigSupported === 'function') {
-    for (let i = 0; i < candidates.length; i++) {
-      try {
-        const res = await VideoEncoder.isConfigSupported(candidates[i]);
-        if (res && res.supported) {
-          videoEncoder.configure(res.config || candidates[i]);
-          return res.config || candidates[i];
-        }
-      } catch (e) {
-        // Try next candidate
-      }
-    }
-  }
-
-  videoEncoder.configure(base);
-  return base;
-}
-
-async function selectAudioCodec(audioPayload, preferOpusOnly) {
-  if (!audioPayload || !audioPayload.channels || !audioPayload.channels.length) {
-    return null;
-  }
-  if (typeof AudioEncoder === 'undefined' || typeof AudioEncoder.isConfigSupported !== 'function') {
-    return null;
-  }
-
-  if (!preferOpusOnly) {
-    try {
-      const aacRes = await AudioEncoder.isConfigSupported({
-        codec: 'mp4a.40.2',
-        sampleRate: audioPayload.sampleRate,
-        numberOfChannels: audioPayload.numberOfChannels,
-        bitrate: 128_000
-      });
-      if (aacRes && aacRes.supported) {
-        return { muxerCodec: 'aac', encoderCodec: 'mp4a.40.2' };
-      }
-    } catch (e) { /* try opus */ }
-  }
-
-  try {
-    const opusRes = await AudioEncoder.isConfigSupported({
-      codec: 'opus',
-      sampleRate: audioPayload.sampleRate,
-      numberOfChannels: audioPayload.numberOfChannels,
-      bitrate: 128_000
-    });
-    if (opusRes && opusRes.supported) {
-      return { muxerCodec: 'opus', encoderCodec: 'opus' };
-    }
-  } catch (e) { /* no audio codec */ }
-
-  return null;
-}
-
-function startConcurrentAudioEncode(audioPayload, encoderCodec, muxer, onError) {
-  if (!audioPayload || !encoderCodec || !muxer) {
-    return Promise.resolve();
-  }
-
-  const audioEncoder = new AudioEncoder({
-    output: function (chunk, meta) { muxer.addAudioChunk(chunk, meta); },
-    error: function (e) { if (onError) onError(e); }
-  });
-
-  audioEncoder.configure({
-    codec: encoderCodec,
-    sampleRate: audioPayload.sampleRate,
-    numberOfChannels: audioPayload.numberOfChannels,
-    bitrate: 128_000
-  });
-
-  return (async function () {
-    const sampleRate = audioPayload.sampleRate;
-    const numChannels = audioPayload.numberOfChannels;
-    const channelDataList = audioPayload.channels;
-    const totalAudioFrames = audioPayload.totalFrames;
-    const chunkSize = 16384;
-    const pcmDataBuffer = new Float32Array(numChannels * chunkSize);
-
-    for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
-      while (audioEncoder.encodeQueueSize > 8) {
-        await new Promise(function (resolve) {
-          audioEncoder.addEventListener('dequeue', resolve, { once: true });
-        });
-      }
-
-      const numFrames = Math.min(chunkSize, totalAudioFrames - offset);
-      const pcmData = (numFrames === chunkSize)
-        ? pcmDataBuffer
-        : pcmDataBuffer.subarray(0, numChannels * numFrames);
-
-      for (let c = 0; c < numChannels; c++) {
-        pcmData.set(channelDataList[c].subarray(offset, offset + numFrames), c * numFrames);
-      }
-
-      const audioData = new AudioData({
-        format: 'f32-planar',
-        sampleRate: sampleRate,
-        numberOfFrames: numFrames,
-        numberOfChannels: numChannels,
-        timestamp: Math.round((offset / sampleRate) * 1_000_000),
-        data: pcmData
-      });
-      audioEncoder.encode(audioData);
-      audioData.close();
-    }
-
-    await audioEncoder.flush();
-    audioEncoder.close();
-  })();
 }
 
 function waitForVideoDequeue(videoEncoder) {

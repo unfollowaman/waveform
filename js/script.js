@@ -898,13 +898,17 @@ if (renderBtn) renderBtn.addEventListener("click", async () => {
 
     if (progressContainer) progressContainer.classList.add("hidden");
 
-    const url = URL.createObjectURL(blob);
     const filenameLabel = chosenWidth === 1280 ? "16x9" : "9x16";
 
     if (downloadVideo) {
-      downloadVideo.href = url;
-      downloadVideo.download = `visualizer-${filenameLabel}${fileExtension}`;
-      downloadVideo.textContent = "Download MP4";
+      const targetName = `visualizer-${filenameLabel}${fileExtension}`;
+      if (window.WaveformExport && typeof window.WaveformExport.setDownloadBlobUrl === 'function') {
+        window.WaveformExport.setDownloadBlobUrl(downloadVideo, blob, targetName, "Download MP4");
+      } else {
+        downloadVideo.href = URL.createObjectURL(blob);
+        downloadVideo.download = targetName;
+        downloadVideo.textContent = "Download MP4";
+      }
     }
 
     if (downloadContainer) downloadContainer.classList.remove("hidden");

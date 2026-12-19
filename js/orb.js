@@ -848,11 +848,14 @@
 
         if (progressContainer) progressContainer.classList.add("hidden");
 
-        const url = URL.createObjectURL(blob);
         if (downloadVideo) {
-          downloadVideo.href = url;
-          downloadVideo.download = "orb-1x1.mp4";
-          downloadVideo.textContent = "Download MP4";
+          if (window.WaveformExport && typeof window.WaveformExport.setDownloadBlobUrl === 'function') {
+            window.WaveformExport.setDownloadBlobUrl(downloadVideo, blob, "orb-1x1.mp4", "Download MP4");
+          } else {
+            downloadVideo.href = URL.createObjectURL(blob);
+            downloadVideo.download = "orb-1x1.mp4";
+            downloadVideo.textContent = "Download MP4";
+          }
         }
 
         if (downloadContainer) downloadContainer.classList.remove("hidden");

@@ -1,182 +1,22 @@
+import {
+  yieldFast,
+  configureFastVideoEncoder,
+  selectAudioCodec,
+  startConcurrentAudioEncode as startCoreAudioEncode,
+  setDownloadBlobUrl
+} from './export-core.js';
+
 (function () {
   'use strict';
 
   /* ==========================================================================
      WAVEFORM — SHARED FAST WEBCODECS EXPORT UTILITIES
      Zero-quality-loss acceleration primitives shared across Lines, Flower,
-     Orb, and Aura exporters:
-       - Unclamped MessageChannel macrotask yield (eliminates 4ms setTimeout clamp)
-       - Hardware GPU VideoEncoder selection ('prefer-hardware' + graceful fallback)
-       - Concurrent audio encoding alongside video frame loop
-       - Shared Blob Web Worker FFT / DSP offloading (with fallback)
+     Orb, and Aura exporters (core encoder helpers live in export-core.js).
      ========================================================================== */
 
-  // Unclamped zero-delay yield via MessageChannel (avoids browser 4ms setTimeout clamp)
-  let fastYieldChannel = null;
-  const yieldQueue = [];
-
-  function yieldFast() {
-    if (typeof MessageChannel === 'undefined') {
-      return new Promise(function (resolve) { setTimeout(resolve, 0); });
-    }
-    if (!fastYieldChannel) {
-      fastYieldChannel = new MessageChannel();
-      fastYieldChannel.port1.onmessage = function () {
-        const batch = yieldQueue.splice(0, yieldQueue.length);
-        for (let i = 0; i < batch.length; i++) {
-          batch[i]();
-        }
-      };
-    }
-    return new Promise(function (resolve) {
-      yieldQueue.push(resolve);
-      fastYieldChannel.port2.postMessage(null);
-    });
-  }
-
-  // Probe hardware-accelerated VideoEncoder configuration with graceful fallback
-  async function configureFastVideoEncoder(videoEncoder, opts) {
-    const base = {
-      codec: opts.codec || 'avc1.420034',
-      width: opts.width,
-      height: opts.height,
-      bitrate: opts.bitrate || 8_000_000,
-      framerate: opts.framerate || 60
-    };
-
-    const candidates = [
-      Object.assign({}, base, { hardwareAcceleration: 'prefer-hardware', latencyMode: 'quality' }),
-      Object.assign({}, base, { hardwareAcceleration: 'prefer-hardware' }),
-      Object.assign({}, base, { latencyMode: 'quality' }),
-      base
-    ];
-
-    if (typeof VideoEncoder !== 'undefined' && typeof VideoEncoder.isConfigSupported === 'function') {
-      for (let i = 0; i < candidates.length; i++) {
-        try {
-          const res = await VideoEncoder.isConfigSupported(candidates[i]);
-          if (res && res.supported) {
-            videoEncoder.configure(res.config || candidates[i]);
-            return res.config || candidates[i];
-          }
-        } catch (e) {
-          // Try next candidate
-        }
-      }
-    }
-
-    videoEncoder.configure(base);
-    return base;
-  }
-
-  // Select best supported AudioEncoder config (AAC primary for MP4, Opus fallback/WebM)
-  async function selectAudioCodec(audioBuffer, preferOpusOnly) {
-    if (!audioBuffer || typeof AudioEncoder === 'undefined' || !AudioEncoder.isConfigSupported) {
-      return null;
-    }
-
-    if (!preferOpusOnly) {
-      const aacCfg = {
-        codec: 'mp4a.40.2',
-        sampleRate: audioBuffer.sampleRate,
-        numberOfChannels: audioBuffer.numberOfChannels,
-        bitrate: 128_000
-      };
-      try {
-        const res = await AudioEncoder.isConfigSupported(aacCfg);
-        if (res && res.supported) {
-          return { muxerCodec: 'aac', encoderCodec: 'mp4a.40.2' };
-        }
-      } catch (e) { /* try opus */ }
-    }
-
-    const opusCfg = {
-      codec: 'opus',
-      sampleRate: audioBuffer.sampleRate,
-      numberOfChannels: audioBuffer.numberOfChannels,
-      bitrate: 128_000
-    };
-    try {
-      const res = await AudioEncoder.isConfigSupported(opusCfg);
-      if (res && res.supported) {
-        return { muxerCodec: 'opus', encoderCodec: 'opus' };
-      }
-    } catch (e) { /* no supported codec */ }
-
-    return null;
-  }
-
-  // Concurrent audio track encoding (runs in parallel with video frame rendering)
   function startConcurrentAudioEncode(audioBuffer, encoderCodec, muxer, onError) {
-    if (!audioBuffer || !encoderCodec || !muxer) {
-      return Promise.resolve();
-    }
-
-    const audioEncoder = new AudioEncoder({
-      output: function (chunk, meta) { muxer.addAudioChunk(chunk, meta); },
-      error: function (e) {
-        if (onError) onError(e);
-        else console.error('AudioEncoder error:', e);
-      }
-    });
-
-    audioEncoder.configure({
-      codec: encoderCodec,
-      sampleRate: audioBuffer.sampleRate,
-      numberOfChannels: audioBuffer.numberOfChannels,
-      bitrate: 128_000
-    });
-
-    return (async function () {
-      const sampleRate = audioBuffer.sampleRate;
-      const numChannels = audioBuffer.numberOfChannels;
-      const totalAudioFrames = audioBuffer.length;
-      const chunkSize = 16384;
-      const pcmDataBuffer = new Float32Array(numChannels * chunkSize);
-
-      const channelDataList = new Array(numChannels);
-      for (let c = 0; c < numChannels; c++) {
-        channelDataList[c] = audioBuffer.getChannelData(c);
-      }
-
-      let lastYield = performance.now();
-
-      for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
-        while (audioEncoder.encodeQueueSize > 8) {
-          await new Promise(function (resolve) {
-            audioEncoder.addEventListener('dequeue', resolve, { once: true });
-          });
-        }
-
-        const numFrames = Math.min(chunkSize, totalAudioFrames - offset);
-        const pcmData = (numFrames === chunkSize)
-          ? pcmDataBuffer
-          : pcmDataBuffer.subarray(0, numChannels * numFrames);
-
-        for (let c = 0; c < numChannels; c++) {
-          pcmData.set(channelDataList[c].subarray(offset, offset + numFrames), c * numFrames);
-        }
-
-        const audioData = new AudioData({
-          format: 'f32-planar',
-          sampleRate: sampleRate,
-          numberOfFrames: numFrames,
-          numberOfChannels: numChannels,
-          timestamp: Math.round((offset / sampleRate) * 1_000_000),
-          data: pcmData
-        });
-        audioEncoder.encode(audioData);
-        audioData.close();
-
-        if (performance.now() - lastYield > 16) {
-          await yieldFast();
-          lastYield = performance.now();
-        }
-      }
-
-      await audioEncoder.flush();
-      audioEncoder.close();
-    })();
+    return startCoreAudioEncode(audioBuffer, encoderCodec, muxer, onError, { yieldToMain: true });
   }
 
   // Reusable Blob Worker runner for off-main-thread FFT spectral analysis
@@ -376,7 +216,10 @@
     // Match minified bundle when loaded from index.html (export-utils.min.js), else dev file
     const scripts = document.querySelectorAll('script[src*="export-utils"]');
     const isMin = scripts.length > 0 && scripts[0].getAttribute('src').indexOf('.min.js') !== -1;
-    return isMin ? 'js/export-worker.min.js' : 'js/export-worker.js';
+    const base = isMin ? 'js/export-worker.min.js' : 'js/export-worker.js';
+    const versions = window.__WF_ASSET_V;
+    const ver = versions && versions[base];
+    return ver ? (base + '?v=' + encodeURIComponent(ver)) : base;
   }
 
   function runExportWorker(payload, transferables, onProgress) {
@@ -453,6 +296,7 @@
     configureFastVideoEncoder: configureFastVideoEncoder,
     selectAudioCodec: selectAudioCodec,
     startConcurrentAudioEncode: startConcurrentAudioEncode,
+    setDownloadBlobUrl: setDownloadBlobUrl,
     runFftWorker: runFftWorker,
     canUseExportWorker: canUseExportWorker,
     extractAudioChannelsCopy: extractAudioChannelsCopy,
