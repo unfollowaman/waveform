@@ -42,20 +42,6 @@ Most audio tools look like dark, cold studio dashboards. **Waveform** leans the 
 
 ---
 
-## The Micro-Interaction Craft
-
-Every animation is calm, intentional, GPU-composited, and automatically disabled under `prefers-reduced-motion: reduce`. Nothing flashes. Nothing begs for attention.
-
-| Detail | Motion Capture | Art Direction & Timing |
-| :--- | :---: | :--- |
-| **Highlighter Wipe**<br /><sub>Yellow brush stroke beneath *moving video.*</sub> | *Visible in hero loop above* | Hand-drawn pace: **2.2s** wipe-in with a soft, feathered blur edge → **3.0s** resting hold → **2.2s** wipe-out → **1.0s** quiet pause (**8.4s** loop). |
-| **Card Emblem Spin**<br /><sub>6-petal mark inside the hero sheet</sub> | *Visible in hero loop above* | Slow, steady clockwise rotation at **16s** per full turn around its exact center. Top header mark stays still for calm visual anchoring. |
-| **Play Button Sheen**<br /><sub>Hero audio preview transport</sub> | <img src="assets/readme/play-shine.gif" alt="Diagonal shine gliding across the bronze play button next to breathing waveform bars" width="420" /> | Glossy warm-ivory sweep gliding diagonally from **bottom-left → top-right** in **1.1s**, repeating every **3.0s**, beside **37** gently breathing waveform bars. |
-| **Footer Handle Gleam**<br /><sub>`@unfollowaman` credit label</sub> | <img src="assets/readme/footer-shimmer.gif" alt="Warm brushed-gold shine sweeping across @unfollowaman" width="320" /> | Matched **1.1s / 3.0s** diagonal sheen clipped strictly to the italic serif handle in brushed gold so every character remains crisp on cream paper. |
-| **Guided Empty-State Flow**<br /><sub>Tapping *Create video* before adding audio</sub> | <img src="assets/readme/scroll-wriggle.gif" alt="Smooth scroll up to center Add audio card followed by only the small paper upload button wriggling" width="420" /> | No red borders. No popups. Smoothly scrolls **Add audio** to the exact vertical center, waits for scrolling to finish, then gives **only** the small paper upload badge a gentle wriggle. |
-
----
-
 ## Design System & Material Palette
 
 Built on real print cues rather than flat shadows and neon gradients.
