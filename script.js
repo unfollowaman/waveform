@@ -1155,40 +1155,108 @@ if (downloadVideo) {
       document.getElementById("renderAuraBtn")
     ].filter(Boolean);
 
-    let wriggleTimer = null;
+    const uploadBadge = dropZone ? dropZone.querySelector(".drop-icon-badge") : null;
+    let scrollFallbackTimer = null;
+    let scrollRafId = null;
+    let scrollEndHandler = null;
+
+    function cancelPendingGuide() {
+      if (scrollFallbackTimer) {
+        window.clearTimeout(scrollFallbackTimer);
+        scrollFallbackTimer = null;
+      }
+      if (scrollRafId) {
+        window.cancelAnimationFrame(scrollRafId);
+        scrollRafId = null;
+      }
+      if (scrollEndHandler) {
+        window.removeEventListener("scrollend", scrollEndHandler);
+        scrollEndHandler = null;
+      }
+    }
+
+    function triggerUploadBadgeWriggle() {
+      if (!uploadBadge || window.workingAudioBuffer) return;
+      uploadBadge.classList.remove("is-wriggling");
+      void uploadBadge.offsetWidth;
+      uploadBadge.classList.add("is-wriggling");
+    }
 
     function guideToAudioUpload() {
       const uploadSection = document.getElementById("step-audio");
       const target = uploadSection || dropZone;
       if (!target) return;
 
+      cancelPendingGuide();
+
+      const startY = window.scrollY;
       const rect = target.getBoundingClientRect();
-      const targetTop = Math.max(0, window.scrollY + rect.top - (window.innerHeight - rect.height) * 0.5);
-      const distance = Math.abs(window.scrollY - targetTop);
+      const rawTargetTop = startY + rect.top - (window.innerHeight - rect.height) * 0.5;
+      const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const targetTop = Math.max(0, Math.min(maxScrollY, rawTargetTop));
+      const distance = Math.abs(startY - targetTop);
+
+      if (distance <= 4) {
+        triggerUploadBadgeWriggle();
+        return;
+      }
+
+      const finishScroll = () => {
+        cancelPendingGuide();
+        triggerUploadBadgeWriggle();
+      };
+
+      const prefersReducedMotion =
+        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (prefersReducedMotion) {
+        window.scrollTo({ top: targetTop, behavior: "auto" });
+        triggerUploadBadgeWriggle();
+        return;
+      }
+
+      if ("onscrollend" in window) {
+        scrollEndHandler = () => finishScroll();
+        window.addEventListener("scrollend", scrollEndHandler, { once: true });
+        scrollFallbackTimer = window.setTimeout(() => {
+          finishScroll();
+        }, Math.min(2200, Math.max(900, Math.round(distance * 1.4))));
+      } else {
+        let lastY = startY;
+        let stableFrames = 0;
+        let startedMoving = false;
+        const startedAt = performance.now();
+
+        const checkScroll = () => {
+          const curY = window.scrollY;
+          if (Math.abs(curY - startY) > 1) startedMoving = true;
+          if (Math.abs(curY - lastY) < 0.5) {
+            stableFrames++;
+          } else {
+            stableFrames = 0;
+          }
+          lastY = curY;
+
+          const elapsed = performance.now() - startedAt;
+          if ((startedMoving && stableFrames >= 4) || elapsed >= 1800) {
+            finishScroll();
+            return;
+          }
+          scrollRafId = window.requestAnimationFrame(checkScroll);
+        };
+        scrollRafId = window.requestAnimationFrame(checkScroll);
+      }
 
       window.scrollTo({
         top: targetTop,
         behavior: "smooth"
       });
-
-      const wriggleTarget = dropZone || target;
-      if (wriggleTimer) {
-        window.clearTimeout(wriggleTimer);
-        wriggleTimer = null;
-      }
-      const delayMs = distance > 40 ? Math.min(480, Math.max(220, Math.round(distance * 0.45))) : 0;
-      wriggleTimer = window.setTimeout(() => {
-        wriggleTimer = null;
-        wriggleTarget.classList.remove("is-wriggling");
-        void wriggleTarget.offsetWidth;
-        wriggleTarget.classList.add("is-wriggling");
-      }, delayMs);
     }
 
-    if (dropZone) {
-      dropZone.addEventListener("animationend", (e) => {
+    if (uploadBadge) {
+      uploadBadge.addEventListener("animationend", (e) => {
         if (e.animationName === "upload-wriggle") {
-          dropZone.classList.remove("is-wriggling");
+          uploadBadge.classList.remove("is-wriggling");
         }
       });
     }

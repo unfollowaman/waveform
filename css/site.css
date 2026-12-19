@@ -367,6 +367,66 @@ body {
   width: calc(100% + 7px);
   height: 11px;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 28.2%,
+    rgba(0, 0, 0, 0.35) 30.8%,
+    rgba(0, 0, 0, 0.85) 33.4%,
+    #000 35%,
+    #000 65%,
+    rgba(0, 0, 0, 0.85) 66.6%,
+    rgba(0, 0, 0, 0.35) 69.2%,
+    transparent 71.8%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 28.2%,
+    rgba(0, 0, 0, 0.35) 30.8%,
+    rgba(0, 0, 0, 0.85) 33.4%,
+    #000 35%,
+    #000 65%,
+    rgba(0, 0, 0, 0.85) 66.6%,
+    rgba(0, 0, 0, 0.35) 69.2%,
+    transparent 71.8%,
+    transparent 100%
+  );
+  -webkit-mask-size: 360% 100%;
+  mask-size: 360% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 50% 0;
+  mask-position: 50% 0;
+  animation: hero-underline-wipe 8.4s infinite;
+}
+
+@keyframes hero-underline-wipe {
+  0% {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+  }
+  26.19% {
+    -webkit-mask-position: 50% 0;
+    mask-position: 50% 0;
+    animation-timing-function: linear;
+  }
+  61.90% {
+    -webkit-mask-position: 50% 0;
+    mask-position: 50% 0;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+  }
+  88.10% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+    animation-timing-function: linear;
+  }
+  100% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+  }
 }
 
 .hero-radiate-right {
@@ -933,16 +993,18 @@ body {
 
 @keyframes upload-wriggle {
   0%   { transform: translateX(0) rotate(0deg); }
-  18%  { transform: translateX(-5px) rotate(-0.6deg); }
-  36%  { transform: translateX(5px) rotate(0.6deg); }
-  54%  { transform: translateX(-3.5px) rotate(-0.35deg); }
-  72%  { transform: translateX(3px) rotate(0.25deg); }
-  88%  { transform: translateX(-1.5px) rotate(-0.1deg); }
+  16%  { transform: translateX(-4px) rotate(-8deg); }
+  32%  { transform: translateX(4px) rotate(8deg); }
+  48%  { transform: translateX(-3px) rotate(-5deg); }
+  64%  { transform: translateX(3px) rotate(5deg); }
+  80%  { transform: translateX(-1.5px) rotate(-2deg); }
   100% { transform: translateX(0) rotate(0deg); }
 }
 
-.dropzone.is-wriggling {
-  animation: upload-wriggle 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+.drop-icon-badge.is-wriggling {
+  transform-origin: center center;
+  animation: upload-wriggle 560ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  will-change: transform;
 }
 
 .btn-play-glyph {
