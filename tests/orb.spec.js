@@ -133,7 +133,7 @@ test.describe('Phase 4: Orb Style Engine Tests', () => {
   // Requirement 1: Preview canvas renders non-black pixels after loading a sample audio file.
   test('Preview canvas renders non-black pixels after loading sample audio file', async ({ page }) => {
     const fileInput = page.locator('#fileInput');
-    await fileInput.setInputFiles('test.wav');
+    await fileInput.setInputFiles('tests/fixtures/test.wav');
 
     const orbCard = page.locator('.style-card[data-style="orb"]');
     await orbCard.click();

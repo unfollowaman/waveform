@@ -11,7 +11,7 @@ let mp4MuxerModulePromise = null;
 let webmMuxerModulePromise = null;
 
 function getMuxerUrl(filename) {
-  return new URL('../' + filename, self.location.href).href;
+  return new URL('vendor/' + filename, self.location.href).href;
 }
 
 async function loadMp4Muxer() {

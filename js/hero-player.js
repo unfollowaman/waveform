@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  const HERO_AUDIO_URL = "public/assets/aistudio/hero_section_voice_note_dfc83af3.mp3";
+  const HERO_AUDIO_URL = "assets/audio/hero-voice-note.mp3";
   const HERO_AUDIO_DURATION = 63;
 
   const BAR_COUNT = 37;

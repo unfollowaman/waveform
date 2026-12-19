@@ -380,7 +380,7 @@
       if (typeof window.initWaveformFlowerGrid === 'function') {
         window.initWaveformFlowerGrid();
       } else {
-        ensureLazyScript('flower', 'flower.js', 'flower.min.js', function () {
+        ensureLazyScript('flower', 'js/flower.js', 'js/flower.min.js', function () {
           if (typeof window.initWaveformFlowerGrid === 'function') {
             window.initWaveformFlowerGrid();
           }
@@ -461,7 +461,7 @@
       card.addEventListener('pointerenter', function () {
         loadAllFlowerImages();
         if (typeof window.initWaveformFlowerGrid !== 'function') {
-          ensureLazyScript('flower', 'flower.js', 'flower.min.js');
+          ensureLazyScript('flower', 'js/flower.js', 'js/flower.min.js');
         }
       }, { once: true });
     } else if (style === 'orb') {

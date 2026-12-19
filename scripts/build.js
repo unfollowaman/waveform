@@ -17,8 +17,8 @@ const JS_FILES = [
   { src: 'js/orb.js', out: 'js/orb.min.js' },
   { src: 'js/orb-export.js', out: 'js/orb-export.min.js' },
   { src: 'js/aura.js', out: 'js/aura.min.js' },
-  { src: 'script.js', out: 'script.min.js' },
-  { src: 'flower.js', out: 'flower.min.js' }
+  { src: 'js/script.js', out: 'js/script.min.js' },
+  { src: 'js/flower.js', out: 'js/flower.min.js' }
 ];
 
 const CSS_FILES = [

@@ -849,7 +849,7 @@ async function renderAndExportFlowerVideo() {
 
     if (useMp4) {
       if (!flowerMp4MuxerPromise) {
-        flowerMp4MuxerPromise = import('./mp4-muxer.js');
+        flowerMp4MuxerPromise = import('./vendor/mp4-muxer.js');
       }
       const mp4MuxerModule = await flowerMp4MuxerPromise;
       const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;
@@ -868,7 +868,7 @@ async function renderAndExportFlowerVideo() {
       muxer = new Mp4Muxer.Muxer(muxerOptions);
     } else {
       if (!flowerMuxerPromise) {
-        flowerMuxerPromise = import('./webm-muxer.js');
+        flowerMuxerPromise = import('./vendor/webm-muxer.js');
       }
       const webmMuxerModule = await flowerMuxerPromise;
       const WebMMuxer = webmMuxerModule.WebMMuxer || webmMuxerModule.default || window.WebMMuxer;

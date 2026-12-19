@@ -1172,9 +1172,7 @@
     }
 
     if (!auraMp4MuxerPromise) {
-      auraMp4MuxerPromise = import('../mp4-muxer.js').catch(function () {
-        return import('./mp4-muxer.js');
-      });
+      auraMp4MuxerPromise = import('./vendor/mp4-muxer.js');
     }
     const mp4MuxerModule = await auraMp4MuxerPromise;
     const Mp4Muxer = mp4MuxerModule.Mp4Muxer || mp4MuxerModule.default || window.Mp4Muxer;

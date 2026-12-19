@@ -138,20 +138,33 @@ npm run lint
 
 ```text
 ├── index.html            # Main editorial sheet layout (with inlined minified CSS)
-├── css/site.css          # Design tokens, typography, paper layout & all micro-interactions
+├── server.js             # Express server with compression, caching & dynamic OG URLs
+├── css/
+│   ├── paper-material.css # Handmade paper surfaces, deckled edges & fibre layers
+│   └── site.css          # Design tokens, typography, paper layout & all micro-interactions
 ├── js/
-│   ├── hero-player.js    # Hero transport, ambient idle bars & Web Audio playback
+│   ├── script.js         # Upload flow, Lines engine, guided scroll-to-upload & star state
+│   ├── flower.js         # Flower visualizer & 5 botanical pattern picker
+│   ├── hero-player.js    # Hero transport, ambient idle bars & lazy Web Audio playback
 │   ├── export-worker.js  # Off-main-thread OffscreenCanvas + VideoEncoder export pipeline
 │   ├── export-utils.js   # Shared encoding/muxing utilities
 │   ├── halftone.js       # Halftone botanical particle engine
 │   ├── paper-material.js # Procedural handmade paper edge & fiber texture system
 │   ├── orb.js            # 3D Fibonacci sphere visualizer
+│   ├── orb-export.js     # Orb MP4 export helper
 │   ├── aura.js           # Luminous organic Aura visualizer
-│   └── features.js       # Style switcher & live preview orchestration
-├── script.js             # Upload flow, Lines engine, guided scroll-to-upload & star state
-├── flower.js             # Flower visualizer & 5 botanical pattern picker
+│   ├── features.js       # Style switcher & live preview orchestration
+│   └── vendor/           # Third-party ES module muxers (mp4-muxer, webm-muxer)
 ├── scripts/build.js      # esbuild minifier & CSS inliner
-└── assets/readme/        # High-DPI screenshots & seamless GIF motion captures
+├── tests/                # Playwright test suite & audio fixtures
+└── assets/
+    ├── audio/            # Hero voice note sample
+    ├── flowers/          # Botanical source artwork & thumbnails
+    ├── fonts/            # Self-hosted Instrument Serif & DM Sans WOFF2s
+    ├── hero/             # Hero microphone illustration (responsive WebP)
+    ├── paper/            # Paper grain, pulp & fibre texture tiles
+    ├── readme/           # High-DPI screenshots & seamless GIF motion captures
+    └── og-image.jpg      # Social sharing preview card (1200x630)
 ```
 
 ---
